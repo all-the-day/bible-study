@@ -227,6 +227,10 @@ function openThemePicker() {
 /* ── 用户语言版本记录（单一来源）：① 使用帮助弹窗「最近更新」；② 更新弹窗「本次更新」。
    纪律：只记用户可见变化、不记 chore/内部改动；用户可见功能发布时在顶部补一行（AGENTS.md 发版流程）。 ── */
 const CHANGELOG = [
+  { v: '1.0.76', date: '2026-12-14', items: [
+    '目录里「历史」只列当前这个模块的阅读记录，清空也只清当前模块——读经里的历史不会再混进书报、生命读经的条目',
+    '首页「最近阅读」和目录历史不再因为列表刚更新过就点错条目；同一个浏览器开了多个标签页时，另一个标签页清空历史会在这里同步消失',
+  ] },
   { v: '1.0.75', date: '2026-11-19', items: [
     '长按顶栏标题就能分享当前位置：弹出二维码和网址，可「复制链接」或走系统分享。对方扫码或打开链接，直接落到你正在读的这一章/这一篇',
     '电脑上用键盘 ←/→ 就能翻上一章、下一章（生命读经、书报、听抄同样可用）',
@@ -2372,7 +2376,7 @@ function bindTileKeys(el) {
   if (!el) return;
   el.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
-    const tile = e.target.closest('.home-block, .home-hist-item');
+    const tile = e.target.closest('.home-block, .home-hist-item, .dw-hist-item');
     if (!tile || e.target !== tile) return;
     e.preventDefault();   // Space 不滚动页面
     tile.click();
@@ -6798,7 +6802,7 @@ function renderDrawerHistory() {
   if (!list.length) { body.innerHTML = '<div class="dw-empty">当前模块暂无阅读历史</div>'; return; }
   body.innerHTML = '<div class="dw-hist-wrap"><div class="dw-hist-head"><div class="dw-clear-btn" data-clear="1">清空历史</div></div><div class="dw-hist-list">' +
     list.map((h) =>
-      `<div class="dw-hist-item" data-hist-key="${escapeHtml(historyEntryKey(h))}"><span class="t">${escapeHtml(h.title || '')}</span><span class="sub">${HISTORY_LABELS[h.module] || ''} · ${relTime(h.t)}</span></div>`).join('') +
+      `<div class="dw-hist-item" data-hist-key="${escapeHtml(historyEntryKey(h))}" role="button" tabindex="0"><span class="t">${escapeHtml(h.title || '')}</span><span class="sub">${HISTORY_LABELS[h.module] || ''} · ${relTime(h.t)}</span></div>`).join('') +
     '</div></div>';
 }
 

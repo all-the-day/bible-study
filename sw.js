@@ -1,5 +1,5 @@
 const CACHE = 'bible-study-v8';
-const DATA_CACHE = 'bible-study-data-v6';
+const DATA_CACHE = 'bible-study-data-v7';
 const ASSETS = ['/', '/index.html', '/style.css', '/app.js', '/sync.js', '/update.js', '/vendor/qrcode.js', '/manifest.json'];
 
 self.addEventListener('install', (e) => {
