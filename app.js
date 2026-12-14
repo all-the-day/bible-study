@@ -1249,8 +1249,8 @@ function renderHomeHistory() {
       <span class="home-hist-title">最近阅读</span>
       <button class="home-hist-more" data-hist-all>全部 ›</button>
     </div>
-    <div class="home-hist-list">` + list.map((h, i) => `
-      <div class="home-hist-item" data-hist="${i}" role="button" tabindex="0">
+    <div class="home-hist-list">` + list.map((h) => `
+      <div class="home-hist-item" data-hist-key="${escapeHtml(historyEntryKey(h))}" role="button" tabindex="0">
         <span class="t">${escapeHtml(h.title || '')}</span>
         <span class="sub">${HISTORY_LABELS[h.module] || ''} · ${relTime(h.t)}</span>
       </div>`).join('') + '</div>';
@@ -2437,11 +2437,18 @@ function bindHomeEvents() {
       hit.go();
     };
   }
-  // 首页「最近阅读」点击委托：条目=跳回原文（复用 jumpHistory），「全部 ›」=开抽屉历史段
+  // 其他标签页更新或清空存储时刷新首页；稳定位置键保证刷新前点击旧条目也不会错跳。
+  window.addEventListener('storage', (e) => {
+    if (e.storageArea === localStorage && (e.key === LS_HISTORY || e.key === null)) {
+      renderHomeHistory();
+      const drawer = $('navDrawer');
+      if (!drawer.hidden && dwState.seg === 'history') renderDrawerHistory();
+    }
+  });
   $('homeHist').addEventListener('click', (e) => {
     if (e.target.closest('[data-hist-all]')) { openHomeHistoryAll(); return; }
     const item = e.target.closest('.home-hist-item');
-    if (item) jumpHistory(load(LS_HISTORY, [])[+item.dataset.hist]);
+    if (item) jumpHistory(findHistoryEntry(item.dataset.histKey));
   });
   bindTileKeys($('homeHist'));   // 历史条目同为 role=button tabindex=0（评审 S3）
   $('homeBtn').addEventListener('click', showHome);
@@ -6402,6 +6409,12 @@ function bindAudioEvents() {
 const LS_HISTORY = 'bible-study.history';   // [{module, loc, title, t}] 阅读历史（纯本地，上限 50）
 const HISTORY_LABELS = { bible: '读经', lifereading: '生命读经', books: '书报', morning: '听抄', audio: '听书', topic: '专题' };   // 历史条目模块名（首页块与抽屉历史段共用）
 const HOME_HIST_MAX = 5;   // 首页「最近阅读」展示条数（反馈 #16）
+function historyEntryKey(h) {
+  return `${h.module}:${encodeURIComponent(JSON.stringify(h.loc || {}))}`;
+}
+function findHistoryEntry(key) {
+  return load(LS_HISTORY, []).find(h => historyEntryKey(h) === key);
+}
 
 // 抽屉内浏览态：left=左栏选中（bible/lr=书卷 index、books=辑内书 0 基、morning 未用）、
 // vol=books 辑号（1 基）/morning 期 id；seg='browse'|'history'；testament=bible 左栏旧约/新约过滤；
@@ -6417,9 +6430,7 @@ function pushHistory(module, loc, title) {
   list.unshift({ module, loc, title, t: Date.now() });
   if (list.length > 50) list.length = 50;
   save(LS_HISTORY, list);
-  // 首页「最近阅读」是按列表下标（data-hist）回取的，列表一变下标就全错位。init 里首页历史
-  // 早于启动数据的 selectBook(上次章节) 渲染，那一 push 会把上次章节插到最前——首次点第一条
-  // 会跳到刚插进来的那条（用户反馈）。这里同步重绘，保证 DOM 与存储不分叉。
+  // 同页写入不会触发 storage 事件，主动重绘以保持首页顺序和时间与存储一致。
   renderHomeHistory();
 }
 
@@ -6783,11 +6794,11 @@ function scrollDrawerCur() {
 // 历史段：列表（title + 模块/时间 sub），空态居中文案
 function renderDrawerHistory() {
   const body = $('dwBody');
-  const list = load(LS_HISTORY, []);
-  if (!list.length) { body.innerHTML = '<div class="dw-empty">暂无阅读历史</div>'; return; }
+  const list = load(LS_HISTORY, []).filter(h => h.module === state.activeModule);
+  if (!list.length) { body.innerHTML = '<div class="dw-empty">当前模块暂无阅读历史</div>'; return; }
   body.innerHTML = '<div class="dw-hist-wrap"><div class="dw-hist-head"><div class="dw-clear-btn" data-clear="1">清空历史</div></div><div class="dw-hist-list">' +
-    list.map((h, i) =>
-      `<div class="dw-hist-item" data-h="${i}"><span class="t">${escapeHtml(h.title || '')}</span><span class="sub">${HISTORY_LABELS[h.module] || ''} · ${relTime(h.t)}</span></div>`).join('') +
+    list.map((h) =>
+      `<div class="dw-hist-item" data-hist-key="${escapeHtml(historyEntryKey(h))}"><span class="t">${escapeHtml(h.title || '')}</span><span class="sub">${HISTORY_LABELS[h.module] || ''} · ${relTime(h.t)}</span></div>`).join('') +
     '</div></div>';
 }
 
@@ -6920,8 +6931,8 @@ async function jumpHistory(h) {
 function openHomeHistoryAll() {
   const list = load(LS_HISTORY, []);
   if (!list.length) return;
-  const html = list.map((h, i) => `
-    <div class="hist-pop-item" data-h="${i}" role="button" tabindex="0">
+  const html = list.map((h) => `
+    <div class="hist-pop-item" data-hist-key="${escapeHtml(historyEntryKey(h))}" role="button" tabindex="0">
       <div class="t">${escapeHtml(h.title || '')}</div>
       <div class="sub">${HISTORY_LABELS[h.module] || ''} · ${relTime(h.t)}</div>
     </div>`).join('') || '<div class="hist-pop-empty">暂无阅读历史</div>';
@@ -6929,7 +6940,7 @@ function openHomeHistoryAll() {
   $('popupBody').querySelectorAll('.hist-pop-item').forEach(el => {
     el.addEventListener('click', () => {
       closePopupAll();
-      jumpHistory(load(LS_HISTORY, [])[+el.dataset.h]);
+      jumpHistory(findHistoryEntry(el.dataset.histKey));
     });
   });
 }
@@ -7118,14 +7129,16 @@ function bindDrawerEvents() {
   // 双栏主从：左栏项=刷新右栏；右栏项=跳转；历史段清空
   $('dwBody').addEventListener('click', (e) => {
     if (e.target.closest('[data-clear]')) {
-      confirmDialog('清空历史', '确定清空全部阅读历史？', () => {
-        save(LS_HISTORY, []);
+      const mod = state.activeModule;
+      confirmDialog('清空历史', '确定清空「' + (HISTORY_LABELS[mod] || '当前模块') + '」阅读历史？', () => {
+        save(LS_HISTORY, load(LS_HISTORY, []).filter(h => h.module !== mod));
         renderDrawer();
+        renderHomeHistory();
       });
       return;
     }
     const h = e.target.closest('.dw-hist-item');
-    if (h) { jumpHistory(load(LS_HISTORY, [])[+h.dataset.h]); return; }
+    if (h) { jumpHistory(findHistoryEntry(h.dataset.histKey)); return; }
     const ac = e.target.closest('.dw-item[data-ac]');
     if (ac) {                       // 听书：左栏点合集 = 只刷右栏（与其它模块左栏一致）
       const id = ac.dataset.ac;

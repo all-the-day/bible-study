@@ -290,6 +290,67 @@ async function main() {
   console.log('14. 书报书级历史条目落到第1章:', ok14 ? '✓' : '✗',
     '| 位置:', `${r14.series} ${r14.v}/${r14.b}/${r14.c}`, '|', r14.crumb);
 
+  // 15. 双标签页更新历史后，首页列表同步刷新；点击项按稳定位置键跳回对应记录。
+  await page.evaluate(() => {
+    const now = Date.now();
+    localStorage.setItem('bible-study.history', JSON.stringify([
+      { module: 'bible', loc: { book: 1, chapter: 24 }, title: '创世记 24章', t: now - 60000 },
+      { module: 'bible', loc: { book: 1, chapter: 1 }, title: '创世记 1章', t: now - 120000 },
+    ]));
+    showHome();
+  });
+  const secondTab = await browser.newPage();
+  await secondTab.evaluateOnNewDocument(() => { window.BIBLE_SKIP_UPDATE = true; });
+  await secondTab.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle0', timeout: 30000 });
+  await secondTab.waitForFunction(() => document.getElementById('splash')?.classList.contains('hidden'), { timeout: 40000 });
+  await secondTab.evaluate(() => pushHistory('bible', { book: 43, chapter: 7 }, '约翰福音 7章'));
+  await page.waitForFunction(() => document.querySelector('#homeHist .home-hist-item .t')?.textContent === '约翰福音 7章', { timeout: 5000 });
+  const refreshed15 = await page.evaluate(() => [...document.querySelectorAll('#homeHist .home-hist-item .t')].map(el => el.textContent));
+  await page.evaluate(() => [...document.querySelectorAll('#homeHist .home-hist-item')]
+    .find(el => el.querySelector('.t')?.textContent === '创世记 24章')?.click());
+  await new Promise((r) => setTimeout(r, 1800));
+  const r15 = await page.evaluate(() => ({
+    selected: document.querySelector('#bookName').textContent + ' ' + document.querySelector('#chapterLabel').textContent,
+    visible: [...document.querySelectorAll('#homeHist .home-hist-item .t')].map(el => el.textContent),
+  }));
+  const ok15 = refreshed15[0] === '约翰福音 7章' && r15.selected === '创世记 24章';
+  console.log('15. 跨标签页更新最近阅读并准确跳转:', ok15 ? '✓' : '✗', '| 更新后列表首条:', refreshed15[0], '| 点击创24落点:', r15.selected, '| 点击后列表首条:', r15.visible[0]);
+
+  // 16. 弹窗保留打开时另一页重排历史，点原有记录仍到原位；清空后旧条目不能跳到别处。
+  await page.evaluate(async () => { await selectBook(43, 7); showHome(); openHomeHistoryAll(); });
+  await secondTab.evaluate(() => pushHistory('bible', { book: 1, chapter: 1 }, '创世记 1章'));
+  await page.evaluate(() => [...document.querySelectorAll('.hist-pop-item')]
+    .find(el => el.querySelector('.t')?.textContent === '创世记 24章').click());
+  await page.waitForFunction(() => document.getElementById('popup').hidden && state.screen === 'work' &&
+    state.activeModule === 'bible' && state.currentBook?.index === 1 && state.currentChapter === 24, { timeout: 10000 });
+  console.log('16. 跨标签页重排后弹窗旧记录跳转:', '✓', '| 创世记 24章');
+
+  // 17. 抽屉打开时另一页新增历史，列表同步刷新且旧记录仍按位置跳转。
+  await page.evaluate(async () => {
+    await selectBook(43, 7);
+    pushHistory('bible', { book: 1, chapter: 24 }, '创世记 24章');
+    dwState.seg = 'history';
+    renderDrawer();
+  });
+  const drawerTarget17 = await page.evaluate(() => document.querySelector('.dw-hist-item .t').textContent);
+  await secondTab.evaluate(() => pushHistory('bible', { book: 43, chapter: 7 }, '约翰福音 7章'));
+  await page.waitForFunction(() => document.querySelector('.dw-hist-item .t')?.textContent === '约翰福音 7章', { timeout: 5000 });
+  await page.evaluate(() => [...document.querySelectorAll('.dw-hist-item')].find(el =>
+    el.querySelector('.t')?.textContent === '创世记 24章').click());
+  await page.waitForFunction(() => state.activeModule === 'bible' && state.currentBook?.index === 1 &&
+    state.currentChapter === 24, { timeout: 10000 });
+  const ok17 = drawerTarget17 === '创世记 24章';
+  console.log('17. 抽屉跨标签页刷新并准确跳转:', ok17 ? '✓' : '✗', '| 原条目:', drawerTarget17);
+
+  await page.evaluate(() => { showHome(); openHomeHistoryAll(); });
+  await secondTab.evaluate(() => localStorage.removeItem('bible-study.history'));
+  await page.waitForFunction(() => document.getElementById('homeHist').innerHTML === '', { timeout: 5000 });
+  await page.evaluate(() => document.querySelector('.hist-pop-item').click());
+  const ok18 = await page.evaluate(() => state.screen === 'home' && document.getElementById('popup').hidden &&
+    document.getElementById('homeHist').innerHTML === '');
+  console.log('18. 跨标签页清空历史后旧条目不跳转:', ok18 ? '✓' : '✗');
+  await secondTab.close();
+
   console.log('\nJS 错误:', errors.length ? errors : '无');
   await browser.close();
   server.kill();

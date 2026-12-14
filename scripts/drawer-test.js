@@ -137,17 +137,27 @@ async function main() {
     check('4. 抽屉搜索(读经)', r4.shown && r4.items > 0 && r4b.cleared && r4b.resultsHidden && r4b.book.length > 0,
       `| 结果:${r4.items} 跳转到:${r4b.book}`);
 
-    // 5. 历史段：列表渲染 + 点击跳转
+    // 5. 历史只显示当前模块；其他模块记录仍留在存储里
+    await page.evaluate(() => {
+      const list = JSON.parse(localStorage.getItem('bible-study.history') || '[]');
+      const now = Date.now();
+      list.push(
+        { module: 'books', loc: { series: 'ni', volume: 1, book: 0, chapter: 0 }, title: '跨模块书报记录', t: now },
+        { module: 'audio', loc: { collection: 'bird', lecture: 1 }, title: '跨模块听书记录', t: now - 1000 },
+      );
+      localStorage.setItem('bible-study.history', JSON.stringify(list));
+    });
     await page.evaluate(() => { [...document.querySelectorAll('#dwSeg [data-seg]')].find(b => b.textContent === '历史').click(); });
     await wait(400);
     const r5 = await page.evaluate(() => ({
-      items: document.querySelectorAll('.dw-hist-item').length,
+      items: [...document.querySelectorAll('.dw-hist-item .t')].map(e => e.textContent),
+      bibleCount: JSON.parse(localStorage.getItem('bible-study.history') || '[]').filter(h => h.module === state.activeModule).length,
       firstTitle: document.querySelector('.dw-hist-item .t')?.textContent,
     }));
     await page.evaluate(() => { document.querySelector('.dw-hist-item').click(); });
     await wait(1200);
     const r5b = await page.evaluate(() => document.querySelector('#chapterLabel').textContent);
-    check('5. 历史列表+跳转', r5.items >= 1 && r5b.includes('章'), `| ${r5.items}条 ${r5.firstTitle} → ${r5b}`);
+    check('5. 历史只显示当前模块+跳转', r5.items.length === r5.bibleCount && !r5.items.includes('跨模块书报记录') && !r5.items.includes('跨模块听书记录') && r5b.includes('章'), `| ${r5.items.length}/${r5.bibleCount}条 ${r5.firstTitle} → ${r5b}`);
 
     // 6. 生命读经模块：停靠双栏（66 卷 + 篇目懒加载）+ 切篇跳转 + 历史记录
     await page.evaluate(() => enterModule('lifereading'));
@@ -229,9 +239,9 @@ async function main() {
     await wait(400);
     const r10 = await page.evaluate(() => ({
       empty: document.querySelector('#dwBody .dw-empty')?.textContent,
-      stored: JSON.parse(localStorage.getItem('bible-study.history') || '[]').length,
+      modules: [...new Set(JSON.parse(localStorage.getItem('bible-study.history') || '[]').map(h => h.module))].sort(),
     }));
-    check('10. 清空历史+空态', r10.empty === '暂无阅读历史' && r10.stored === 0, `| ${r10.empty}`);
+    check('10. 仅清空当前模块历史+空态', r10.empty === '当前模块暂无阅读历史' && r10.modules.join('|') === 'audio|bible|books|lifereading', `| ${r10.empty} 保留:${r10.modules.join('|')}`);
 
     // 11. notes 模块：停靠列隐藏（分类树左栏顶替）
     await page.evaluate(() => enterModule('notes'));
