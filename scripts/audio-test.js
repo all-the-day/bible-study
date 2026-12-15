@@ -104,14 +104,45 @@ async function main() {
     '2. 直进模块（单列播放器）', `${r2.bookName} | ${r2.title} | ${r2.meta}`);
 
   // 3. 抽屉双栏：左=合集、右=当前分组的讲次；底部分组条存在
+  // 左栏合集清单按 index.json 数据驱动（当前 2 个：鸟瞰圣经 + 包罗万有的基督），
+  // 断言只锚定「鸟瞰圣经在列」与当前分组讲次数，不写死合集总数（新增合集不该让测试变红）
   const r3 = await page.evaluate(() => ({
     cols: document.querySelectorAll('#dwBody .dw-col').length,
     colls: [...document.querySelectorAll('#dwBody .dw-item[data-ac]')].map(x => x.textContent.trim()),
     lects: document.querySelectorAll('#dwBody .dw-item[data-r]').length,
     foot: [...document.querySelectorAll('#dwFoot [data-t]')].map(x => x.textContent + (x.classList.contains('sel') ? '*' : '')),
   }));
-  ok(r3.cols === 2 && r3.colls.length === 1 && r3.colls[0] === '鸟瞰圣经' && r3.lects === 23
+  ok(r3.cols === 2 && r3.colls.includes('鸟瞰圣经') && r3.lects === 23
     && r3.foot.length === 2, '3. 抽屉双栏 + 旧约/新约', JSON.stringify(r3));
+
+  // 3b. 左栏点「包罗万有的基督」→ 右栏 16 讲，单组合集不渲染底部分组条
+  // 先锚定起点：当前合集必须是鸟瞰圣经、切完后目标合集项高亮——否则「一开始就在目标合集」
+  // 也能让后面的 16 讲断言通过，点击路径失效会被掩盖
+  const before = await page.evaluate(() => ({
+    curColl: ((document.querySelector('#dwBody .dw-item.cur[data-ac]') || {}).textContent || '').trim(),
+    clicked: (() => {
+      const el = [...document.querySelectorAll('#dwBody .dw-item[data-ac]')].find(x => x.textContent.trim() === '包罗万有的基督');
+      if (!el) return false;
+      el.click();
+      return true;
+    })(),
+  }));
+  await sleep(1200);
+  const r3b = await page.evaluate(() => ({
+    lects: document.querySelectorAll('#dwBody .dw-item[data-r]').length,
+    first: (document.querySelector('#dwBody .dw-item[data-r]') || {}).textContent || '',
+    curColl: ((document.querySelector('#dwBody .dw-item.cur[data-ac]') || {}).textContent || '').trim(),
+    foot: document.querySelectorAll('#dwFoot [data-t]').length,
+  }));
+  ok(before.curColl === '鸟瞰圣经' && before.clicked && r3b.curColl === '包罗万有的基督'
+    && r3b.lects === 16 && r3b.foot === 0 && r3b.first.includes('包罗万有的基督'),
+    '3b. 第二个合集（包罗万有的基督 / 16 讲、无分组条）', JSON.stringify({ before, r3b }));
+  // 切回鸟瞰圣经，后续步骤继续在原合集上跑
+  await page.evaluate(() => {
+    const el = [...document.querySelectorAll('#dwBody .dw-item[data-ac]')].find(x => x.textContent.trim() === '鸟瞰圣经');
+    el && el.click();
+  });
+  await sleep(1200);
 
   // 4. 切分组 → 右栏换成新约 18 讲
   await page.evaluate(() => document.querySelector('#dwFoot [data-t="nt"]').click());

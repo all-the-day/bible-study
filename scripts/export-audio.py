@@ -33,7 +33,9 @@ OUT_DIR = os.path.join(ROOT, 'data', 'audio')
 #   prefix  OSS 对象前缀（下游 URL 写死引用，不要改）
 #   base    bucket 公网地址
 #   speaker 讲者（剥标题用；None = 不剥）
-#   rules   标题清洗规则（见 id3_bokan）
+#   rules   标题清洗规则（见 rule_id3_bokan / rule_titles_txt）
+#   titles  纯文本标题表（「rules: titles_txt」时用）：每行 <讲次号>\t<title>，
+#           标题表文件 <dir>/titles.txt；没有 ID3 的源（Notion 抓的 mp3）靠它取标题
 SOURCES = [
     {
         'id': 'niaokan',
@@ -46,6 +48,17 @@ SOURCES = [
         # 讲次分组（前端底部切换条）：不填 = 单组平铺
         'groups': [{'id': 'ot', 'name': '旧约', 'to': 23}, {'id': 'nt', 'name': '新约', 'to': 41}],
         'expect': {'lectures': 41, 'tracks': 95},   # 源侧完整性基线（AGENTS.md）
+    },
+    {
+        'id': 'bllwyd',
+        'name': '包罗万有的基督',
+        'speaker': '李常受',
+        'dir': 'D:/document/包罗万有的基督',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'k7q3mz9wd2/',      # 对外契约：book 音频的独立前缀，勿改
+        'rules': 'titles_txt',
+        # 无 ID3，标题读 <dir>/titles.txt（16 章单文件）
+        'expect': {'lectures': 16, 'tracks': 16},
     },
 ]
 
@@ -118,6 +131,41 @@ def rule_id3_bokan(raw, speaker):
     return n, re.sub(r'\s+', ' ', s).strip()
 
 
+def load_titles_txt(base_dir):
+    """读 <dir>/titles.txt：每行 `<讲次号>\t<title>` → {讲次号: 标题}。
+
+    无 ID3 的源（Notion 抓的 mp3，源页标题在 md/JSON 里）用这张表取标题；
+    讲次号与讲次文件夹前缀（01_…）对应，解析时还会用文件夹序号兜底。"""
+    path = os.path.join(base_dir, 'titles.txt')
+    if not os.path.isfile(path):
+        sys.exit(f'规则 titles_txt 需要标题表：{path}（每行「讲次号<TAB>标题」）')
+    table = {}
+    with open(path, encoding='utf-8') as f:
+        for ln in f:
+            ln = ln.strip()
+            if not ln or ln.startswith('#'):
+                continue
+            num, _, title = ln.partition('\t')
+            num, title = num.strip(), title.strip()
+            if not num.isdigit() or not title:
+                sys.exit(f'titles.txt 行格式错误（需要「讲次号<TAB>标题」）：{ln!r}')
+            n = int(num)
+            if n in table and table[n] != title:
+                sys.exit(f'titles.txt 讲次号 {n} 重复且标题不一致：{table[n]!r} / {title!r}')
+            table[n] = title
+    return table
+
+
+def rule_titles_txt(folder_no, titles, speaker):
+    """无 ID3 规则：(讲次号, 标题) 由标题表给，讲次号缺省用文件夹序号。"""
+    if folder_no not in titles:
+        return None, ''
+    t = titles[folder_no]
+    if speaker:
+        t = re.sub(r'\s*[（(]\s*' + re.escape(speaker) + r'\s*[）)]\s*$', '', t)
+    return folder_no, re.sub(r'\s+', ' ', t).strip()
+
+
 def probe_duration(path):
     """ffprobe 取精确时长（秒）。缺失 ffprobe 时返回 None，前端会兜底。"""
     try:
@@ -146,15 +194,23 @@ def build_collection(src):
 
     problems = []
     lectures = []
+    titles = load_titles_txt(base_dir) if src.get('rules') == 'titles_txt' else None
     dirs = sorted(d for d in os.listdir(base_dir)
                   if os.path.isdir(os.path.join(base_dir, d)) and re.match(r'^\d{2}_', d))
     for d in dirs:
+        folder_no = int(d[:2])
         files = sorted(glob.glob(os.path.join(base_dir, d, '*.mp3')))
         if not files:
             continue
         tracks = []
         for f in files:
-            n, title = rule_id3_bokan(read_id3_title(f), src.get('speaker'))
+            if titles is not None:
+                n, title = rule_titles_txt(folder_no, titles, src.get('speaker'))
+                if n is None:
+                    problems.append(f'{d}：标题表缺讲次号 {folder_no}')
+                    continue
+            else:
+                n, title = rule_id3_bokan(read_id3_title(f), src.get('speaker'))
             tracks.append({
                 'n': n,
                 'title': title,
