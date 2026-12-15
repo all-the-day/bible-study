@@ -62,3 +62,6 @@ data/topics/
 
 # 听书元数据（scripts/export-audio.py 生成，音频本体在 OSS）
 data/audio/
+
+# OSS 凭据（publish-apk.py 用，不入库）
+.env.oss

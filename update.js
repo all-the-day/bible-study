@@ -1,6 +1,7 @@
 /* ============================================================
  * update.js — App 内检查更新 + APK 下载安装
- * 版本真相源：GitHub Releases（滚动 tag bible-study-main）
+ * 版本真相源：阿里云 OSS 清单（scripts/publish-apk.py 发布）
+ * 兜底：GitHub Releases（滚动 tag bible-study-main）
  * 本地版本：manifest.json 的 version（CI 构建 APK 时用 package.json 重写）
  * 移植自晨读 app 更新逻辑（反编译分析，见 AGENTS.md「App 内更新」节）
  * ============================================================ */
@@ -9,12 +10,16 @@
 
   const REPO = "all-the-day/bible-study";
   const TAG = "bible-study-main";
+  // OSS 主源（2026-12-15）：GitHub 在国内直连几乎不通、镜像实测 0.3MB/s 常截断，
+  // 改走 OSS（杭州，public-read，与听书音频同桶）。清单小文件 no-cache，包是版本化
+  // .bin（OSS 默认域名禁发 .apk，App 落到本地时再命名 .apk）。前缀是发布脚本里的
+  // PREFIX，改名即断链；scripts/publish-apk.py 与这里必须一致。
+  const OSS_BASE = "https://szkjweb.oss-cn-hangzhou.aliyuncs.com/";
+  const OSS_MANIFEST = OSS_BASE + "jsd7k2pqxe/bible-study.json";
   const API_URL = "https://api.github.com/repos/" + REPO + "/releases/tags/" + TAG;
-  // APK 相对路径（GitHub 直连 + 各镜像前缀拼接）
+  // APK 相对路径（GitHub 直连 + 各镜像前缀拼接，OSS 清单不可达时的兜底）
   const APK_PATH = "/" + REPO + "/releases/download/" + TAG + "/bible-study.apk";
-  // 下载源：GitHub 直连 + 公共镜像（失败依次切换）。
-  // 曾有阿里云 OSS 版本化主源，但 OSS 默认域名禁止分发 APK（400 ApkDownloadForbidden，
-  // 需 CNAME），每次更新都白试一次才回退，2026-10-28 移除。
+  // GitHub 兜底下载源（失败依次切换）。OSS 候选由清单给出、排在它们前面。
   const SOURCES = ["https://github.com", "https://gh-proxy.com", "https://ghproxy.net"];
   const CHECK_TIMEOUT = 10000;
   const APK_FILE = "bible-study-update.apk";
@@ -74,10 +79,47 @@
       .catch(() => null);
   }
 
-  /* 查最新 release：失败静默返回 null */
+  /* OSS 清单 → 最新版本信息；清单不可用（未发布/断网）返回 null 交给 GitHub 兜底。
+     清单只有 {version, key, bytes, sha256, publishedAt}，没有 release notes 与页面地址 */
+  function checkOss() {
+    return fetchJSON(OSS_MANIFEST, CHECK_TIMEOUT)
+      .then((m) => {
+        const version = parseVersion(m.version);
+        const key = typeof m.key === "string" ? m.key : "";
+        if (!version || !key) return null;
+        return {
+          version,
+          name: "读经 v" + version,
+          body: "",
+          html_url: "https://github.com/" + REPO + "/releases/tag/" + TAG,
+          downloadUrl: OSS_BASE + key.split("/").map(encodeURIComponent).join("/"),
+          source: "oss",
+          bytes: Number(m.bytes) || 0,
+        };
+      })
+      .catch(() => null);
+  }
+
+  /* 查最新 version：OSS 清单优先，失败回落 GitHub release；都失败静默返回 null */
   function check() {
-    // 自动化/测试环境跳过（BIBLE_SKIP_UPDATE）：避免每次启动消耗 GitHub API 匿名配额（60 次/小时/IP）
+    // 自动化/测试环境跳过（BIBLE_SKIP_UPDATE）
     if (window.BIBLE_SKIP_UPDATE) return Promise.resolve(null);
+    return checkOss().then((oss) => (oss ? oss : checkGithubRelease())).then((latest) => {
+      if (!latest) return null;
+      return localVersion().then((current) => {
+        if (!current) return null;
+        return {
+          latest,
+          current,
+          hasUpdate: compareVersion(latest.version, current) === 1,
+        };
+      });
+    })
+      .catch(() => null);
+  }
+
+  /* GitHub release 兜底（OSS 清单不可达时；也因 GitHub API 匿名配额限流而可能失败） */
+  function checkGithubRelease() {
     return fetchJSON(API_URL)
       .then((release) => {
         const version = parseVersion(release.name) || parseVersion(release.tag_name);
@@ -90,17 +132,6 @@
           html_url: release.html_url,
           downloadUrl: asset && asset.browser_download_url ? asset.browser_download_url : null,
         };
-      })
-      .then((latest) => {
-        if (!latest) return null;
-        return localVersion().then((current) => {
-          if (!current) return null;
-          return {
-            latest,
-            current,
-            hasUpdate: compareVersion(latest.version, current) === 1,
-          };
-        });
       })
       .catch(() => null);
   }
@@ -154,13 +185,16 @@
 
   /* 候选源：API 给的 GitHub 资产优先，其后是公共镜像（只替换 GitHub URL 的 host）。
      静态固定名路径仅作 API 未给资产时的兜底（旧版资产兼容）。 */
+  /* 候选源：OSS 包（清单给的版本化 .bin）排最前，其后是 GitHub 直连 + 公共镜像。
+     OSS 失败（如包还没上传）才回落到 GitHub 链——镜像只替换 GitHub URL 的 host，
+     不能套在 OSS 地址上。静态固定名路径仅作无资产时的兜底（旧版资产兼容）。 */
   function buildCandidates(latest) {
     const out = [];
     const push = (u) => { if (u && !out.includes(u)) out.push(u); };
     const base = latest && latest.downloadUrl ? latest.downloadUrl : null;
-    push(base);
+    if (latest && latest.source === "oss" && base) push(base);
     SOURCES.forEach((s) => {
-      if (base) {
+      if (base && !(latest && latest.source === "oss")) {
         try {
           const u = new URL(base);
           u.host = new URL(s).host;

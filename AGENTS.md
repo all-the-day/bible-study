@@ -92,7 +92,8 @@ node scripts/deploy.mjs --check
 |------|------|
 | `index.html` / `style.css` / `app.js` | 单页应用全部逻辑 |
 | `sync.js` | 标注/笔记云同步客户端（**条目级 v2 协议**：outbox + 增量拉取 + 冲突裁决，见「云同步」节） |
-| `update.js` | App 内检查更新客户端（GitHub Releases 查版本 + 原生下载 APK + 安装；下载走 ApkInstallerPlugin 原生 HTTP，不用 WebView fetch——CORS 根因见「App 内更新」节） |
+| `update.js` | App 内检查更新客户端（**阿里云 OSS 清单查版本、GitHub Release 兜底** + 原生下载 APK + 安装；下载走 ApkInstallerPlugin 原生 HTTP，不用 WebView fetch——CORS 根因见「App 内更新」节） |
+| `scripts/publish-apk.py` | APK 发布到 OSS 供 App 内更新（`jsd7k2pqxe/bible-study.json` 清单 + `bible-study-v{ver}.bin` 包；先传包后传清单；`.bin` 绕开 OSS 默认域名禁发 APK）。凭据读 `.env.oss`（不入库），依赖 `pip install oss2`。发版后须本地跑一次，详见「App 内更新」节 |
 | `manifest.json` / `sw.js` | PWA 安装与离线缓存（核心代码文件网络优先保证更新即时生效；`/data/*` 数据文件为 **stale-while-revalidate**——先回缓存秒开、后台静默更新，下次访问生效；**跨域请求不代理不缓存**——防 duoban.xyz 同步数据残留 Cache Storage） |
 | `capacitor.config.json` / `package.json` | APK 打包配置（`resources/icon.png` 为图标源；依赖含 `@capacitor/app` 返回键插件，见「路由」节） |
 | `config/android/` | 原生更新插件源码（ApkInstallerPlugin：download 原生下载 + install 安装；MainActivity/file_paths.xml），CI 注入 android/ 工程，不入本地构建 |
@@ -374,26 +375,30 @@ node scripts/deploy.mjs --check
 
 ## App 内更新
 
-APK 端检查 GitHub Releases 新版本 → 下载 APK → 触发系统安装（移植晨读 app 更新逻辑，见 `update.js` 与 `config/android/`）：
+APK 端检查新版本 → 下载 APK → 触发系统安装（移植晨读 app 更新逻辑，见 `update.js` 与 `config/android/`）：
 
 | 项 | 值 |
 |----|-----|
-| 版本真相源 | `https://api.github.com/repos/all-the-day/bible-study/releases/tags/bible-study-main`（滚动 release，无鉴权 60 次/小时/IP） |
+| 版本真相源 | **阿里云 OSS 清单** `https://szkjweb.oss-cn-hangzhou.aliyuncs.com/jsd7k2pqxe/bible-study.json`（`{version,key,bytes,sha256,publishedAt}`，`Cache-Control: no-cache`；2026-12-15 起） |
+| 兜底源 | GitHub Releases `.../releases/tags/bible-study-main`（仅在 OSS 清单不可达时查；匿名 API 60 次/小时/IP） |
 | 本地版本 | `manifest.json` 的 `version`（`update.js` 读取；CI 构建 APK 时用 package.json 值重写 `www/manifest.json`） |
-| 远端版本 | Release `name`（CI 固定格式 `读经 v${VERSION} · 云同步版`），正则 `/v(\d+\.\d+\.\d+)/` 解析 |
+| 远端版本 | OSS 清单 `version`；GitHub 兜底时取 Release `name`（CI 固定格式 `读经 v${VERSION} · 云同步版`），正则 `/v(\d+\.\d+\.\d+)/` |
 | 比较 | `compareVersion`：去 v 前缀 → split('.') → parseInt 逐位比较 |
-| 下载源 | **GitHub 直连优先**，其后公共镜像（`github.com` → `gh-proxy.com` → `ghproxy.net`），失败切换下一个；镜像只替换 GitHub URL 的 host。静态 `bible-study.apk` 路径仅作 API 无资产时的兜底。**2026-10-28 移除阿里云 OSS 主源**：OSS 默认域名禁止分发 APK（400 `ApkDownloadForbidden`，需 CNAME 绑定），保留它只会让每次更新先白试一次再回退，净是延迟。GitHub Releases 是版本检查真相源与唯一资产通道 |
+| 下载源 | **OSS 包优先**（清单里的版本化对象 `jsd7k2pqxe/bible-study-v{ver}.bin`），失败后回落 `github.com` → `gh-proxy.com` → `ghproxy.net`（镜像只替换 GitHub URL 的 host，不套 OSS 地址）。静态 `bible-study.apk` 路径仅作 GitHub 兜底且无资产时的最后保底 |
 | 下载方式 | **原生 `HttpURLConnection`**（`ApkInstallerPlugin.download`，不受 WebView CORS 限制）→ cacheDir `downloads/`；进度经插件 `progress` 事件（fraction 0..1，原生节流 500ms）转发 JS 进度条 |
 | 安装 | `Capacitor.Plugins.ApkInstaller.install({filePath})`（原生插件）→ FileProvider → 系统 `ACTION_VIEW` 安装器 |
 | 清理 | 成功后清理 CACHE/DATA `downloads/` 目录历史 `*.apk`（保留当前版本化文件与旧版固定名兜底） |
-| **下载文件名** | **按目标版本命名 `bible-study-v{version}.apk`**（2026-10-11）：JS 传 `fileName` 给插件，旧版本残留与新文件物理隔离——此前固定名 `bible-study-update.apk` 跨版本复用，清理逻辑又刻意保留当前文件，导致上一版残留包在下次更新失败时被误交给安装器（手机实装到旧版的真实事故） |
+| **下载文件名** | **按目标版本命名 `bible-study-v{version}.apk`**（2026-10-11）：JS 传 `fileName` 给插件，旧版本残留与新文件物理隔离——此前固定名 `bible-study-update.apk` 跨版本复用，清理逻辑又刻意保留当前文件，导致上一版残留包在下次更新失败时被误交给安装器（手机实装到旧版的真实事故）。`fileName` 永远是 `.apk`；OSS 对象是 `.bin`（服务端扩展名，见下） |
 | **下载完整性** | 插件下载完成校验 `received == Content-Length`，不符删文件并 reject（镜像截断实测：ghproxy.net 对 31MB 资产曾只回 2.5MB；无校验时截断包会按「成功」交给安装器）；下载失败同步删残留文件 |
 
-- **触发**：启动后 ~3s 静默 `check()`（10s 超时，失败静默）→ 发现新版给 `#settingsBtn` 加 `.update-dot` 红点角标 + 设置弹窗「检查更新」行显示状态；设置行点击开 `#updateModal`（独立 modal，非弹窗栈，下载过程不被关闭打断）。**启动静默检查在本地浏览器上自动跳过**（`update.js` `isLocalDev()`：非原生 + hostname `localhost`/`127.0.0.1`/`[::1]`——Capacitor 原生 WebView origin 也是 `https://localhost`，故先排除 `isNative()`；手动「检查更新」不受影响，`check()` 函数本身不设门）。**`window.BIBLE_SKIP_UPDATE=true` 仍可显式跳过**（e2e 测试均已设置，双保险）：避免消耗 GitHub API 匿名配额 60 次/小时/IP
-- **平台分支**：原生（`Capacitor.isNativePlatform()`）→ `download()`（update.js）依次调插件 `download({url})`，失败（超时/HTTP 错误）切下一源 → 成功后 `install`；PWA/浏览器 → 只提示跳转 Releases 页（网页内容走 SW 自动更新）
+- **为什么从 GitHub 改 OSS（2026-12-15）**：国内网络实测 `github.com` 直连 60s 超时 0 字节、`gh-proxy.com` ≈0.26MB/s、`ghproxy.net` ≈0.3KB/s 且常截断；同机从 OSS（杭州）**62MB/s**（参照 `../hymn-app` 的做法）。检查也从 GitHub API（慢、有匿名配额）换成 OSS 上 218 字节的清单，几乎瞬时。
+- **⚠️ OSS 对象的三个约束（改了就断）**：① **对象名必须是 `.bin`**——阿里云 OSS 默认域名对 `.apk` 扩展名 / `application/vnd.android.package-archive` 直接 `400 ApkDownloadForbidden`，换扩展名即可绕开（2026-10-28 曾因此下线并误判为「必须绑 CNAME」，真实解法是换扩展名）；② **先传包、后传清单**，否则清单一上线包还没到、用户点了 404；③ **前缀 `jsd7k2pqxe/`** 写死在 `update.js` 的 `OSS_MANIFEST` 与 `scripts/publish-apk.py` 的 `PREFIX` 两处，改名即断链。
+- **发布（本地跑，不进 CI）**：`python scripts/publish-apk.py [--file x.apk] [--check]`——默认从滚动 release 拉最新 APK，版本取 `package.json`，算 sha256 → 传 `.bin` → 传清单 → 公网 HEAD 自检。凭据读 `.env.oss`（已 gitignore，与 `../hymn-app` 同一 bucket 的 AK/SK）或环境变量；依赖 `pip install oss2`。**发版顺序**：升 `package.json` + `manifest.json` → push 触发 CI 构建 → release 出来后再跑一次 `publish-apk.py`。**漏跑这一步，App 内更新就还停在上一版 OSS 清单**（回落 GitHub 又很慢，务必跑）。
+- **触发**：启动后 ~3s 静默 `check()`（10s 超时，失败静默）→ 发现新版给 `#settingsBtn` 加 `.update-dot` 红点角标 + 设置弹窗「检查更新」行显示状态；设置行点击开 `#updateModal`（独立 modal，非弹窗栈，下载过程不被关闭打断）。**启动静默检查在本地浏览器上自动跳过**（`update.js` `isLocalDev()`：非原生 + hostname `localhost`/`127.0.0.1`/`[::1]`——Capacitor 原生 WebView origin 也是 `https://localhost`，故先排除 `isNative()`；手动「检查更新」不受影响，`check()` 函数本身不设门）。**`window.BIBLE_SKIP_UPDATE=true` 仍可显式跳过**（e2e 测试均已设置，双保险）
+- **平台分支**：原生（`Capacitor.isNativePlatform()`）→ `download()`（update.js）依次调插件 `download({url})`，失败（超时/HTTP 错误）切下一源 → 成功后 `install`；PWA/浏览器 → 只提示跳转 Releases 页（网页内容走 SW 自动更新；网页版也能读到 OSS 清单，OSS 已配 `Access-Control-Allow-Origin: *`）
 - **⚠️ 不要退回 WebView fetch 下载**：GitHub release 资产域（`release-assets.githubusercontent.com`）与公共镜像都不带 `Access-Control-Allow-Origin`，Capacitor WebView（origin `https://localhost`）里 fetch 跨域下载被 CORS 拦截，稳定复现 `Failed to fetch`（开 VPN 无效）——2026-08-26 实测根因，已改用原生下载
 - **原生插件注入**：仓库不建 `android/`（CI `cap add android` 全新建）；`scripts/patch-android.mjs` 在 cap sync 后拷贝 `config/android/` 的 Java/XML 并幂等改写 AndroidManifest（`REQUEST_INSTALL_PACKAGES` 权限 + `<queries>` VIEW apk + FileProvider authority `com.allday.biblestudy.fileprovider`）
-- **OSS 发布已下线（2026-10-28）**：阿里云 OSS 默认域名禁止在公网分发 APK（`400 ApkDownloadForbidden`，需 CNAME 自定义域名才能发），所以「OSS 版本化主包」这条线永远发不出去、客户端每次还要白试一次才回退 GitHub——已从 `update.js` 候选链与 `build-apk.yml` 删除。**不要再加回来**，除非先给 bucket 绑好自定义域名并实测能下载 APK。仓库 Secrets `OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET` 与变量 `OSS_APK_ENABLED` 保留未删（bucket 仍用于**听书音频**，前缀 `u8jw85vqqv/` 与 `k7q3mz9wd2/`，那条链路正常）
+- **GitHub Releases 仍在**：CI 依旧滚动发布 `bible-study-v{ver}.apk` 作为兜底与归档；但国内直连/镜像都慢，**不要把首选源改回 GitHub**。
 - **版本一致性守卫**：build-apk.yml 构建前校验 `package.json.version == manifest.json.version`，不一致直接失败——App 内更新依赖两处版本对齐，**每次发版两处都要同步升**
 
 ## 反馈闭环

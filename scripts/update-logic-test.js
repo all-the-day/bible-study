@@ -262,16 +262,22 @@ async function main() {
       && !r5.deleted.some((x) => x.endsWith('/bible-study-update.apk'))
       && r5.deleted.every((x) => /bible-study-v(?:1\.0\.0|2\.0\.0)\.apk$/.test(x)));
 
-    /* 场景 6：manifest 失败不缓存占位版本，后续检查重试且同版本不误报 */
+    /* 场景 6：manifest 失败不缓存占位版本，后续检查重试且同版本不误报。
+       OSS 清单也一并失败 → 走 GitHub 兜底（两个源都试） */
     const r6 = await page.evaluate(async ({ source }) => {
       let manifestAttempts = 0;
       let apiAttempts = 0;
+      let ossAttempts = 0;
       window.BIBLE_SKIP_UPDATE = false;
       window.fetch = (url) => {
         if (url === 'manifest.json') {
           manifestAttempts++;
           if (manifestAttempts === 1) return Promise.reject(new Error('temporary failure'));
           return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: '1.0.64' }) });
+        }
+        if (url.includes('aliyuncs.com')) {
+          ossAttempts++;
+          return Promise.reject(new Error('oss down'));
         }
         if (url.includes('api.github.com')) {
           apiAttempts++;
@@ -289,13 +295,145 @@ async function main() {
       const first = await window.BibleStudyUpdate.check();
       const second = await window.BibleStudyUpdate.check();
       const cached = await window.BibleStudyUpdate.localVersion();
-      return { first, second, cached, manifestAttempts, apiAttempts };
+      return { first, second, cached, manifestAttempts, apiAttempts, ossAttempts };
     }, { source });
     check('场景6 manifest 首次失败时检查失败而非误报更新', r6.first === null);
     check('场景6 第二次重试成功且同版本不提示更新', !!r6.second
       && r6.second.current === '1.0.64' && r6.second.hasUpdate === false);
     check('场景6 有效版本只读取一次并缓存', r6.cached === '1.0.64'
       && r6.manifestAttempts === 2 && r6.apiAttempts === 2);
+    check('场景6 OSS 清单不可达时回落 GitHub release', r6.ossAttempts === 2
+      && r6.second.latest.source === undefined && r6.second.latest.version === '1.0.64');
+
+    /* 场景 7：OSS 清单优先于 GitHub（检查更快、不受 API 配额影响） */
+    const r7 = await page.evaluate(async ({ source }) => {
+      let apiAttempts = 0;
+      let ossUrl = null;
+      window.BIBLE_SKIP_UPDATE = false;
+      window.fetch = (url) => {
+        if (url === 'manifest.json') {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: '1.0.70' }) });
+        }
+        if (url.includes('aliyuncs.com')) {
+          ossUrl = url;
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({
+              version: '1.0.76',
+              key: 'jsd7k2pqxe/bible-study-v1.0.76.bin',
+              bytes: 30000000,
+              sha256: 'abc',
+            }),
+          });
+        }
+        if (url.includes('api.github.com')) { apiAttempts++; return Promise.reject(new Error('should not')); }
+        return Promise.reject(new Error('unexpected ' + url));
+      };
+      eval(source);
+      const res = await window.BibleStudyUpdate.check();
+      return { res, apiAttempts, ossUrl };
+    }, { source });
+    check('场景7 OSS 清单可达时不请求 GitHub API', r7.apiAttempts === 0
+      && Array.isArray(r7.ossUrl) === false && /aliyuncs\.com\/jsd7k2pqxe\/bible-study\.json$/.test(r7.ossUrl || ''), String(r7.ossUrl));
+    check('场景7 版本取自 OSS 清单并判定有更新', !!r7.res && r7.res.hasUpdate === true
+      && r7.res.latest.version === '1.0.76' && r7.res.latest.source === 'oss');
+    check('场景7 下载地址指向 OSS 版本化 .bin', r7.res.latest.downloadUrl
+      === 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/jsd7k2pqxe/bible-study-v1.0.76.bin',
+      r7.res.latest.downloadUrl);
+
+    /* 场景 8：OSS 候选排第一，其后是 GitHub 直连 + 两个镜像；OSS 失败自动回落 */
+    const r8 = await page.evaluate(async ({ source }) => {
+      const urls = [];
+      window.Capacitor = {
+        isNativePlatform: () => true,
+        Plugins: {
+          ApkInstaller: {
+            download: ({ url }) => {
+              urls.push(url);
+              if (url.includes('aliyuncs.com')) return Promise.reject({ message: 'HTTP 404' });
+              if (!url.startsWith('https://gh-proxy.com')) return Promise.reject({ message: 'timeout' });
+              return Promise.resolve({ uri: '/cache/t.apk' });
+            },
+            install: () => Promise.resolve({ message: 'ok' }),
+            addListener: () => Promise.resolve({ remove() {} }),
+            removeAllListeners: () => {},
+          },
+        },
+      };
+      eval(source);
+      const res = await window.BibleStudyUpdate.download({
+        version: '1.0.77',
+        source: 'oss',
+        downloadUrl: 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/jsd7k2pqxe/bible-study-v1.0.77.bin',
+      });
+      return { res, urls };
+    }, { source });
+    check('场景8 OSS 候选排第一', r8.urls[0] === 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/jsd7k2pqxe/bible-study-v1.0.77.bin', r8.urls[0]);
+    check('场景8 OSS 地址不套镜像 host、其后回落 GitHub 链', same(r8.urls.slice(1), [
+      'https://github.com/all-the-day/bible-study/releases/download/bible-study-main/bible-study.apk',
+      'https://gh-proxy.com/all-the-day/bible-study/releases/download/bible-study-main/bible-study.apk',
+    ]), r8.urls.join(' → '));
+    check('场景8 OSS 失败后镜像成功安装', r8.res.ok === true && r8.urls.length === 3);
+
+    /* 场景 8b：OSS 首源成功即止，不再请求 GitHub */
+    const r8b = await page.evaluate(async ({ source }) => {
+      const urls = [];
+      const fileNames = [];
+      window.Capacitor = {
+        isNativePlatform: () => true,
+        Plugins: {
+          ApkInstaller: {
+            download: ({ url, fileName }) => {
+              urls.push(url);
+              fileNames.push(fileName);
+              return Promise.resolve({ uri: '/cache/downloads/oss.apk' });
+            },
+            install: ({ filePath }) => { urls.push('install:' + filePath); return Promise.resolve({ message: 'ok' }); },
+            addListener: () => Promise.resolve({ remove() {} }),
+            removeAllListeners: () => {},
+          },
+        },
+      };
+      eval(source);
+      const res = await window.BibleStudyUpdate.download({
+        version: '1.0.77',
+        source: 'oss',
+        downloadUrl: 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/jsd7k2pqxe/bible-study-v1.0.77.bin',
+      });
+      return { res, urls, fileNames };
+    }, { source });
+    check('场景8b OSS 成功后只请求一次并安装', r8b.res.ok === true && r8b.urls.length === 2
+      && r8b.urls[1] === 'install:/cache/downloads/oss.apk', r8b.urls.join(' → '));
+    check('场景8b 本地文件名仍是 .apk（OSS 对象是 .bin）', same(r8b.fileNames, ['bible-study-v1.0.77.apk']), JSON.stringify(r8b.fileNames));
+
+    /* 场景 8c：OSS 与直连、镜像 1 全失败，最后落到 ghproxy.net（兜底链末端可达） */
+    const r8c = await page.evaluate(async ({ source }) => {
+      const urls = [];
+      window.Capacitor = {
+        isNativePlatform: () => true,
+        Plugins: {
+          ApkInstaller: {
+            download: ({ url }) => {
+              urls.push(url);
+              if (!url.startsWith('https://ghproxy.net')) return Promise.reject({ message: 'timeout' });
+              return Promise.resolve({ uri: '/cache/t.apk' });
+            },
+            install: () => Promise.resolve({ message: 'ok' }),
+            addListener: () => Promise.resolve({ remove() {} }),
+            removeAllListeners: () => {},
+          },
+        },
+      };
+      eval(source);
+      const res = await window.BibleStudyUpdate.download({
+        version: '1.0.77',
+        source: 'oss',
+        downloadUrl: 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/jsd7k2pqxe/bible-study-v1.0.77.bin',
+      });
+      return { res, urls };
+    }, { source });
+    check('场景8c 末端 ghproxy.net 仍能兜住', r8c.res.ok === true && r8c.urls.length === 4
+      && r8c.urls[3].startsWith('https://ghproxy.net/'), r8c.urls.join(' → '));
 
     console.log(failed === 0 ? '\n全部通过' : `\n${failed} 项失败`);
   } finally {

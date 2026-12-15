@@ -227,6 +227,10 @@ function openThemePicker() {
 /* ── 用户语言版本记录（单一来源）：① 使用帮助弹窗「最近更新」；② 更新弹窗「本次更新」。
    纪律：只记用户可见变化、不记 chore/内部改动；用户可见功能发布时在顶部补一行（AGENTS.md 发版流程）。 ── */
 const CHANGELOG = [
+  { v: '1.0.77', date: '2026-12-15', items: [
+    'App 内升级快多了：安装包改从国内的对象存储下载，一百多兆几秒就能下完（原来走 GitHub 镜像常常只有几百 KB/s 甚至断流）',
+    '「检查更新」也变快了，打开就能立刻知道有没有新版',
+  ] },
   { v: '1.0.76', date: '2026-12-14', items: [
     '目录里「历史」只列当前这个模块的阅读记录，清空也只清当前模块——读经里的历史不会再混进书报、生命读经的条目',
     '首页「最近阅读」和目录历史不再因为列表刚更新过就点错条目；同一个浏览器开了多个标签页时，另一个标签页清空历史会在这里同步消失',
@@ -9203,7 +9207,7 @@ function openUpdateModal() {
     updateSettingsBadge();
     if (!res) {
       status.textContent = '检查失败';
-      body.innerHTML = '无法连接 GitHub Releases，请检查网络后重试。';
+      body.innerHTML = '无法连接更新服务，请检查网络后重试。';
       return;
     }
     const { latest, current, hasUpdate } = res;
