@@ -104,7 +104,7 @@ async function main() {
     '2. 直进模块（单列播放器）', `${r2.bookName} | ${r2.title} | ${r2.meta}`);
 
   // 3. 抽屉双栏：左=合集、右=当前分组的讲次；底部分组条存在
-  // 左栏合集清单按 index.json 数据驱动（当前 2 个：鸟瞰圣经 + 包罗万有的基督），
+  // 左栏合集清单按 index.json 数据驱动（鸟瞰圣经 + 包罗万有的基督 + 有声书 18 本），
   // 断言只锚定「鸟瞰圣经在列」与当前分组讲次数，不写死合集总数（新增合集不该让测试变红）
   const r3 = await page.evaluate(() => ({
     cols: document.querySelectorAll('#dwBody .dw-col').length,

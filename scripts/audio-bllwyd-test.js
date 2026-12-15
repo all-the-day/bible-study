@@ -65,7 +65,7 @@ async function waitFor(page, fn, timeout = 20000) {
       // <audio> 是不在 DOM 里的单例（state.audioEl），从 state 取 src
       src: (state.audioEl && (state.audioEl.currentSrc || state.audioEl.src)) || '',
     }));
-    ok(ready && r1.title === '美地测不透的丰富(三)食物' && r1.book === '包罗万有的基督'
+    ok(ready && r1.title === '美地测不透的丰富(三)食物(续)' && r1.book === '包罗万有的基督'
       && r1.hash === '#/audio/bllwyd/6' && r1.src.includes('k7q3mz9wd2/06_Chapter-06'),
       '1. 深链直达（第 6 讲 / OSS 新前缀）', JSON.stringify(r1));
 

@@ -60,7 +60,186 @@ SOURCES = [
         # 无 ID3，标题读 <dir>/titles.txt（16 章单文件）
         'expect': {'lectures': 16, 'tracks': 16},
     },
-]
+    {
+        'id': 'xsdqxxian',
+        'name': '今时代神圣启示的先见－倪柝声',
+        'speaker': '倪柝声',
+        'dir': 'D:/document/今时代神圣启示的先见',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': '6urbzl3mzd/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 1, 'tracks': 1},
+    },
+    {
+        'id': 'nzssjzz',
+        'name': '倪柝声弟兄见证与诗歌精选',
+        'speaker': '倪柝声',
+        'dir': 'D:/document/倪柝声弟兄见证与诗歌精选',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'jjea1r8ugq/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 9, 'tracks': 9},
+    },
+    {
+        'id': 'dsdsm',
+        'name': '得胜的生命',
+        'speaker': '倪柝声',
+        'dir': 'D:/document/得胜的生命',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': '0jmcitl60s/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 11, 'tracks': 11},
+    },
+    {
+        'id': 'wmsms',
+        'name': '我们是什么',
+        'speaker': None,
+        'dir': 'D:/document/我们是什么',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'r9yyxciyz3/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 6, 'tracks': 6},
+    },
+    {
+        'id': 'aishen',
+        'name': '爱神',
+        'speaker': None,
+        'dir': 'D:/document/爱神',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'ktuhk9u54w/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 10, 'tracks': 10},
+    },
+    {
+        'id': 'gaosuta',
+        'name': '告诉祂',
+        'speaker': '倪柝声',
+        'dir': 'D:/document/告诉祂',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'jvsbgbhki7/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 12, 'tracks': 12},
+    },
+    {
+        'id': 'zaijidu',
+        'name': '在基督里',
+        'speaker': '倪柝声',
+        'dir': 'D:/document/在基督里',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': '4mcx3bf1m8/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 12, 'tracks': 12},
+    },
+    {
+        'id': 'yblh',
+        'name': '亚伯拉罕以撒雅各的神',
+        'speaker': '倪柝声',
+        'dir': 'D:/document/亚伯拉罕以撒雅各的神',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'idd9vemo2f/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 12, 'tracks': 12},
+    },
+    {
+        'id': 'zcdxyt',
+        'name': '正常的基督徒信仰',
+        'speaker': '倪柝声',
+        'dir': 'D:/document/正常的基督徒信仰',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'fqchnhcrrg/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 16, 'tracks': 16},
+    },
+    {
+        'id': 'zcdxsl',
+        'name': '正常的基督徒生活',
+        'speaker': '倪柝声',
+        'dir': 'D:/document/正常的基督徒生活',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'kmybgh7cd5/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 14, 'tracks': 14},
+    },
+    {
+        'id': 'jsdsqc',
+        'name': '今时代神圣启示的传承－李常受',
+        'speaker': '李常受',
+        'dir': 'D:/document/今时代神圣启示的传承',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': '5k854osyld/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 1, 'tracks': 1},
+    },
+    {
+        'id': 'sjsmdje',
+        'name': '神生命的救恩',
+        'speaker': None,
+        'dir': 'D:/document/神生命的救恩',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'wvfaw3kl3t/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 4, 'tracks': 4},
+    },
+    {
+        'id': 'jdtgsq',
+        'name': '基督的三个时期',
+        'speaker': None,
+        'dir': 'D:/document/基督的三个时期',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'bljvyrns4m/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 4, 'tracks': 4},
+    },
+    {
+        'id': 'sdqlch',
+        'name': '神的桥梁与出路',
+        'speaker': None,
+        'dir': 'D:/document/神的桥梁与出路',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': '64ee1oews3/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 3, 'tracks': 3},
+    },
+    {
+        'id': 'gjzstxx',
+        'name': '给在职圣徒的信息',
+        'speaker': '李常受',
+        'dir': 'D:/document/给在职圣徒的信息',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'fp9q7d4etg/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 8, 'tracks': 8},
+    },
+    {
+        'id': 'sdjl',
+        'name': '神的经纶',
+        'speaker': '李常受',
+        'dir': 'D:/document/神的经纶',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'rlr3a2e4xm/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 24, 'tracks': 24},
+    },
+    {
+        'id': 'zgjl_nzcjd',
+        'name': '主观经历内住的基督',
+        'speaker': '李常受',
+        'dir': 'D:/document/主观经历内住的基督',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': '6w31yi72ig/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 9, 'tracks': 9},
+    },
+    {
+        'id': 'ysdjz',
+        'name': '耶稣的见证',
+        'speaker': None,
+        'dir': 'D:/document/耶稣的见证',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': 'xpdpw4uox/',
+        'rules': 'titles_txt',
+        'expect': {'lectures': 11, 'tracks': 11},
+    },]
 
 CN_NUM = '一二三四五六七八九十'
 # opencc 不处理的异体字（台湾用字）：臓→脏、徳→德、啓→启 等按实测补
@@ -199,7 +378,11 @@ def build_collection(src):
                   if os.path.isdir(os.path.join(base_dir, d)) and re.match(r'^\d{2}_', d))
     for d in dirs:
         folder_no = int(d[:2])
+        # titles_txt 源可能有 m4a（Notion 抓的多格式）；ID3 源一律 mp3
         files = sorted(glob.glob(os.path.join(base_dir, d, '*.mp3')))
+        if titles is not None:
+            files = sorted(glob.glob(os.path.join(base_dir, d, '*.mp3'))
+                           + glob.glob(os.path.join(base_dir, d, '*.m4a')))
         if not files:
             continue
         tracks = []
@@ -222,7 +405,12 @@ def build_collection(src):
         if len(nums) != 1 or None in nums:
             problems.append(f'{d}：讲次号不一致或缺失 {nums}')
             continue
-        bases = {_strip_part(t['title']) for t in tracks}
+        # titles_txt 规则每讲单文件（expect.lectures==expect.tracks），标题自带「（一）（二）」
+        # 这类讲次编号，是不同讲次不是分片标记 → 不做 _strip_part 归约（否则 4-6 讲全成「亚伯拉罕与儿子」）
+        if titles is not None:
+            bases = {t['title'] for t in tracks}
+        else:
+            bases = {_strip_part(t['title']) for t in tracks}
         if len(bases) != 1:
             problems.append(f'{d}：分片归约标题不一致 {sorted(bases)}')
         n = nums.pop()
