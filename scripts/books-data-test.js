@@ -104,18 +104,20 @@ for (const s of series) {
  * + 占位条目 1 + reading 后 6 部并入 xyzl。
  * 期望值变化：sg 224→217、jd 29→28、zj 262→241、jh 110→105、
  * gospel 72→42、reading 44→29（14 部新约总论移走）、xyzl 8→14（吸收后 6 部）。
+ * 2026-12-16 B 补抓：zj 241→276（+35 追加书，拆出 zj-3）、jh 105→125（+19+3175）、
+ * reading 29→31（+4009+4297）、periodicals 34→35（+7010）。
  * 若某天数再变小，说明有书被误删，测试会报。 */
 const EXPECT = {
-  sg: 217, th: 37, jd: 28, zj: 241, jh: 105,
+  sg: 217, th: 37, jd: 28, zj: 276, jh: 125,
   sjzl: 15, xyzl: 14, zlkc: 8, smkc: 4, zlyd: 6, kdyf: 6, hhls: 9,
-  gospel: 42, reading: 29, periodicals: 34, misc: 13,
+  gospel: 42, reading: 31, periodicals: 35, misc: 13,
 };
 for (const [id, n] of Object.entries(EXPECT)) {
   if (!stats[id]) continue;
   eq(stats[id].books, n, `${id} 书数`);
 }
 eq(stats.sg ? readJSON(path.join(DATA, "sg.json")).volumes.length : 0, 4, "sg 卷数");
-eq(stats.zj ? readJSON(path.join(DATA, "zj.json")).volumes.length : 0, 2, "zj 卷数");
+eq(stats.zj ? readJSON(path.join(DATA, "zj.json")).volumes.length : 0, 3, "zj 卷数");
 
 /* ── 3b. 书号表（data/books/numbers.json，源侧真实编号） ───────── */
 {
@@ -167,6 +169,37 @@ eq(stats.zj ? readJSON(path.join(DATA, "zj.json")).volumes.length : 0, 2, "zj �
       }
       eq(contentNum, 0, `${sid} 正文文件不得带 num 字段（${volFiles.length} 个辑文件）`);
     }
+  }
+}
+
+/* ── 3c. 统一书号目录（data/books/booknums.json，build-booknums.py 产物） ── */
+{
+  const p = path.join(DATA, "booknums.json");
+  if (!fs.existsSync(p)) bad("缺统一书号目录 booknums.json（scripts/build-booknums.py）");
+  else {
+    const cat = readJSON(p);
+    const books = cat.books || [];
+    eq(books.length, 675, "书号目录条数（spine 书报合辑 675 本）");
+    const statuses = new Set(["mapped", "merged", "missing", "ambiguous"]);
+    const badEntry = [];
+    for (const b of books) {
+      if (!statuses.has(b.status)) bad(`书号 ${b.num} status 非法：${b.status}`);
+      for (const e of (b.entries || [])) {
+        let meta;
+        try { meta = readJSON(path.join(DATA, `${e.series}.json`)); } catch (err) { badEntry.push(`${b.num}:${e.series}`); continue; }
+        const bk = ((meta.volumes || [])[e.volume - 1] || {}).books?.[e.book];
+        if (!bk) badEntry.push(`${b.num}:${e.series}:${e.volume}:${e.book}`);
+        else if (e.chapter != null && e.chapter >= (bk.chapters || []).length) badEntry.push(`${b.num}:chapter`);
+      }
+    }
+    eq(badEntry.length, 0, "书号目录 entries 可解析" + (badEntry.length ? `（坏 ${badEntry.slice(0,3).join(" / ")}）` : ""));
+    const byNum = (n) => books.find(b => String(b.num) === String(n));
+    const b2039 = byNum("2039");
+    eq(b2039 && b2039.status, "mapped", "2039 包罗万有的基督 → mapped");
+    eq(b2039 && b2039.entries[0].series + ":" + b2039.entries[0].volume + ":" + b2039.entries[0].book,
+      "sg:4:3", "2039 入口指向属灵书报 4:3（旧标注位置不动）");
+    eq((byNum("1004") || {}).status, "merged", "1004 有神 → merged（并入福音讲台总集）");
+    eq((byNum("7010") || {}).status, "mapped", "7010 成全训练课程 → mapped（B 补抓追加）");
   }
 }
 

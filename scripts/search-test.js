@@ -161,7 +161,7 @@ async function main() {
     await new Promise((r) => setTimeout(r, 1800));
     const r9 = await page.evaluate(() => ({
       head: document.querySelector('#dwSearchResults .dw-sr-head')?.textContent || '',
-      items: [...document.querySelectorAll('#dwSearchResults .dw-item[data-sr="books"]')].map(x => x.textContent),
+      items: [...document.querySelectorAll('#dwSearchResults .dw-item[data-sr="books"],#dwSearchResults .dw-item[data-sr="books-cat"]')].map(x => x.textContent),
     }));
     check('9. 抽屉书报跨系列', r9.items.length > 0 && r9.items.some(t => t.includes('其他')) && r9.items.some(t => t.includes('十二篮')),
       `${r9.head.slice(0, 30)} | ${(r9.items[0] || '').slice(0, 34)}`);
@@ -231,6 +231,56 @@ async function main() {
       `模块:${r11.mod} 书卷:${r11.book} 章:${r11.ch} 高亮:${r11.flash}`);
 
     console.log('\nJS 错误:', errors.length ? errors : '无');
+    // 12. 书号目录（booknums）：2039 → sg 4:3 包罗万有的基督（无号系列的跨源书号检索）
+    await page.click('#homeBtn');
+    await new Promise((r) => setTimeout(r, 400));
+    await typeSearch('2039');
+    const g12 = await group('books');
+    check('12. 书号目录 2039', !!g12 && g12.items.some(t => t.includes('#2039') && t.includes('包罗万有的基督')),
+      g12 ? `首条:${(g12.items[0] || '').slice(0, 40)}` : '无书报组');
+    await typeSearch('包罗万有的基督 2039');
+    const g12b = await group('books');
+    check('12b. 多词含书号', !!g12b && g12b.items.some(t => t.includes('#2039')),
+      g12b ? `首条:${(g12b.items[0] || '').slice(0, 40)}` : '无书报组');
+    const jumped12 = await page.evaluate(() => {
+      const el = document.querySelector('#homeSearchResults .sr-group[data-g="books"] .home-sr-item[data-k]');
+      if (!el) return null;
+      el.click(); return true;
+    });
+    await new Promise((r) => setTimeout(r, 2000));
+    const r12 = await page.evaluate(() => ({ mod: state.activeModule, s: state.bookSeries, v: state.bookVolume, b: state.bookBook }));
+    check('12c. 2039 跳转', jumped12 && r12.mod === 'books' && r12.s === 'sg' && r12.v === 4 && r12.b === 3,
+      `${r12.s} ${r12.v}:${r12.b}`);
+    await page.evaluate(() => { const b = document.querySelector('#homeBtn'); if (b) b.click(); });
+    await new Promise((r) => setTimeout(r, 500));
+    await typeSearch('1055');
+    const g12d = await group('books');
+    check('12d. 多部折叠', !!g12d && g12d.items.some(t => t.includes('#1055') && t.includes('8 部')),
+      g12d ? `首条:${(g12d.items[0] || '').slice(0, 46)}` : '无书报组');
+    await page.evaluate(() => { const b = document.querySelector('#homeBtn'); if (b) b.click(); });
+    await new Promise((r) => setTimeout(r, 500));
+    await typeSearch('3177');
+    const g12e = await group('books');
+    check('12e. 书号目录未收录（3177 线上无正文）', !!g12e && g12e.items.some(t => t.includes('库内暂无此书')),
+      g12e ? `首条:${(g12e.items[0] || '').slice(0, 40)}` : '无书报组');
+    // 12f. 抽屉搜索书号目录命中 → 点击跳转（go() 修复回归：曾丢 go 变 openBookChapter(NaN)）
+    await page.evaluate(async () => {
+      await ensureBookSearchIndex();
+      dwState.query = '2039';
+      await renderDrawerSearch('books');
+    });
+    await new Promise((r) => setTimeout(r, 800));
+    const d2039 = await page.evaluate(() => {
+      const it = document.querySelector('#dwSearchResults [data-sr="books-cat"]');
+      if (!it) return { found: false };
+      it.click();
+      return { found: true };
+    });
+    await new Promise((r) => setTimeout(r, 1500));
+    const r12f = await page.evaluate(() => ({ mod: state.activeModule, s: state.bookSeries, v: state.bookVolume, b: state.bookBook }));
+    check('12f. 抽屉 2039 跳转', d2039.found && r12f.mod === 'books' && r12f.s === 'sg' && r12f.v === 4 && r12f.b === 3,
+      `${r12f.s} ${r12f.v}:${r12f.b}`);
+
     if (errors.length) fail = 1;
   } finally {
     await browser.close();

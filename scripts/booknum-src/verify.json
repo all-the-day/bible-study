@@ -1,0 +1,3643 @@
+{
+ "books": {
+  "2001": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 13,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《转移时代的人》(sg 第4册第14本)，章数2与清单2差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "转移时代的人"
+  },
+  "2002": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 1,
+   "book": 18,
+   "chapter": 4,
+   "chapterTitle": "眼泪",
+   "evidence": "ni 同题篇（12-gram 覆盖率≥0.7，线上内容与 ni 篇同源）：眼泪",
+   "confidence": "medium",
+   "title": "眼泪"
+  },
+  "2004": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 1,
+   "book": 8,
+   "chapter": 1,
+   "chapterTitle": "如何自知与神的光",
+   "evidence": "ni 同题篇（12-gram 覆盖率≥0.7，线上内容与 ni 篇同源）：如何自知与神的光",
+   "confidence": "medium",
+   "title": "如何自知与神的光"
+  },
+  "2005": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 47,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《认识神的途径》(sg 第3册第48本)，章数2与清单2差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "认识神的途径"
+  },
+  "2006": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 0,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "一个求启示的祷告"
+  },
+  "2007": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 1,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "与神同在"
+  },
+  "2008": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 1,
+   "book": 10,
+   "chapter": 13,
+   "chapterTitle": "事奉殿呢或是事奉神呢",
+   "evidence": "ni 同题篇（12-gram 覆盖率≥0.7，线上内容与 ni 篇同源）：事奉殿呢或是事奉神呢",
+   "confidence": "medium",
+   "title": "事奉殿呢或是事奉神呢"
+  },
+  "2010": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 2,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "悟性的更新"
+  },
+  "2014": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 64,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《简易祈祷法》(sg 第4册第65本)，章数25与清单25差0≤阈值2.5，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "简易祈祷法"
+  },
+  "2015": {
+   "verdict": "mapped",
+   "series": "bio",
+   "volume": 1,
+   "book": 4,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《劳伦斯属灵格言》(bio 第1册第5本)，章数4与清单3差1≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "劳伦斯属灵格言"
+  },
+  "2017": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 3,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "教会祷告的职事"
+  },
+  "2018": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 36,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《如何享受神及操练》(sg 第4册第37本)，章数21与清单21差0≤阈值2.1，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "如何享受神及操练"
+  },
+  "2019": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 2,
+   "book": 12,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《正常的基督徒生活》(ni 第2册第13本)，章数14与清单14差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "正常的基督徒生活"
+  },
+  "2020": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 2,
+   "book": 15,
+   "chapter": 13,
+   "chapterTitle": "圣灵与实际",
+   "evidence": "ni 同题篇（12-gram 覆盖率≥0.7，线上内容与 ni 篇同源）：圣灵与实际",
+   "confidence": "medium",
+   "title": "圣灵与实际"
+  },
+  "2023": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 4,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "生命的认识"
+  },
+  "2024": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 0,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《生命的经历》(sg 第1册第1本)，章数24与清单25差1≤阈值2.5，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "生命的经历"
+  },
+  "2026": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 5,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "初信造就"
+  },
+  "2028": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 50,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "人的破碎与灵的出来：ezoe 原文 9 章与 sg 3:50（10 章）内容吻合（破碎的紧要…），选 sg 版主入口；ni 3:7（16 章）为另一版本",
+   "confidence": "high",
+   "title": "人的破碎与灵的出来"
+  },
+  "2034": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 6,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "权柄与顺服"
+  },
+  "2036": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 1,
+   "book": 19,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《福音问题》(ni 第1册第20本)，章数50与清单50差0≤阈值5，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "福音问题"
+  },
+  "2037": {
+   "verdict": "mapped",
+   "series": "zjgs",
+   "volume": 1,
+   "book": 0,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "造就故事：zjgs 1:0「一早起」至「二十六其他」正好 26 篇对应清单，后 4 项是附录，章数标签差异非不同书",
+   "confidence": "high",
+   "title": "造就故事"
+  },
+  "2039": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 3,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《包罗万有的基督》(sg 第4册第4本)，章数16与清单15差1≤阈值2，前4章标题编号与内容一致；ezoe 原文目录实为16章，前4章标题（开头的话/美地的广阔/美地的高超/测不透的丰富）与候选完全一致，清单15章系目录少计。",
+   "confidence": "high",
+   "title": "包罗万有的基督"
+  },
+  "2041": {
+   "verdict": "mapped",
+   "series": null,
+   "volume": null,
+   "book": null,
+   "chapter": null,
+   "chapterTitle": null,
+   "entries": [
+    {
+     "series": "slat",
+     "volume": 1,
+     "book": 0
+    },
+    {
+     "series": "slat",
+     "volume": 2,
+     "book": 0
+    },
+    {
+     "series": "slat",
+     "volume": 3,
+     "book": 0
+    },
+    {
+     "series": "slat",
+     "volume": 4,
+     "book": 0
+    },
+    {
+     "series": "slat",
+     "volume": 5,
+     "book": 0
+    },
+    {
+     "series": "slat",
+     "volume": 6,
+     "book": 0
+    },
+    {
+     "series": "slat",
+     "volume": 7,
+     "book": 0
+    },
+    {
+     "series": "slat",
+     "volume": 8,
+     "book": 0
+    },
+    {
+     "series": "slat",
+     "volume": 9,
+     "book": 0
+    },
+    {
+     "series": "slat",
+     "volume": 10,
+     "book": 0
+    },
+    {
+     "series": "slat",
+     "volume": 11,
+     "book": 0
+    },
+    {
+     "series": "slat",
+     "volume": 12,
+     "book": 0
+    }
+   ],
+   "evidence": "十二篮：整卷系列 → slat 12 辑（spine 141 章，库内 144 章，同名整卷）",
+   "confidence": "high",
+   "title": "十二篮"
+  },
+  "2048": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 38,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《主的恢复--吃》(sg 第4册第39本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "主的恢复－吃"
+  },
+  "2049": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 27,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《事奉上的基本认识》(sg 第3册第28本)，章数6与清单6差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "事奉上的基本认识"
+  },
+  "2050": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 7,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "祷告"
+  },
+  "2054": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 10,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《活在灵中》(sg 第4册第11本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "活在灵中"
+  },
+  "2058": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 12,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《吃主》(sg 第4册第13本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "吃主"
+  },
+  "2059": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 11,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《一个身体，一位灵，一个新人》(sg 第2册第12本)，章数10与清单10差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "一个身体一位灵一个新人"
+  },
+  "2062": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 2,
+   "book": 15,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "亚伯拉罕以撒雅各的神：ezoe 原文 12 章与 ni 2:15（12 章）完全吻合，不选 jd 结晶读经（18 章，另一本）",
+   "confidence": "high",
+   "title": "亚伯拉罕以撒雅各的神"
+  },
+  "2073": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 8,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "基督是我们的义"
+  },
+  "2074": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 39,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《基督成为我们的智慧》(sg 第4册第40本)，章数3与清单3差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "基督成为我们的智慧"
+  },
+  "2076": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 3,
+   "book": 1,
+   "chapter": 0,
+   "chapterTitle": "关于初信造就聚会",
+   "evidence": "ni 同题篇（12-gram 覆盖率≥0.7，线上内容与 ni 篇同源）：关于初信造就聚会",
+   "confidence": "medium",
+   "title": "关于初信造就聚会"
+  },
+  "2077": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 41,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《圣灵的水流》(sg 第4册第42本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "圣灵的水流"
+  },
+  "2078": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 1,
+   "book": 9,
+   "chapter": 21,
+   "chapterTitle": "门与路",
+   "evidence": "ni 同题篇（12-gram 覆盖率≥0.7，线上内容与 ni 篇同源）：门与路",
+   "confidence": "medium",
+   "title": "门与路"
+  },
+  "2079": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 9,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "最温和的人"
+  },
+  "2080": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 1,
+   "book": 1,
+   "chapter": 5,
+   "chapterTitle": "十字架的使者",
+   "evidence": "ni 同题篇（12-gram 覆盖率≥0.7，线上内容与 ni 篇同源）：十字架的使者",
+   "confidence": "medium",
+   "title": "十字架的使者"
+  },
+  "2081": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 40,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《主恢复中应有的认识》(sg 第4册第41本)，章数15与清单15差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "主恢复中应有的认识"
+  },
+  "2085": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 8,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神与人奥秘的关系》(sg 第4册第9本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神与人奥秘的关系"
+  },
+  "2086": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 10,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "奉献"
+  },
+  "2087": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 11,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "人和两棵树"
+  },
+  "2090": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 63,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《拿细耳人的原则》(sg 第4册第64本)，章数4与清单2差2≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "medium",
+   "title": "拿细耳人的原则"
+  },
+  "2092": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 12,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "经历基督之钥－人的灵"
+  },
+  "2123": {
+   "verdict": "mapped",
+   "series": "cqxl",
+   "volume": 1,
+   "book": 0,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《成全训练信息》(cqxl 第1册第1本)，章数42与清单42差0≤阈值4.2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "成全训练信息"
+  },
+  "2124": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 1,
+   "book": 17,
+   "chapter": 8,
+   "chapterTitle": "基督的心",
+   "evidence": "ni 同题篇（12-gram 覆盖率≥0.7，线上内容与 ni 篇同源）：基督的心",
+   "confidence": "medium",
+   "title": "基督的心"
+  },
+  "2136": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 18,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《人第一次的罪》(sg 第2册第19本)，章数6与清单6差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "人第一次的罪"
+  },
+  "2144": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 2,
+   "book": 3,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《得胜的生命》(ni 第2册第4本)，章数11与清单11差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "得胜的生命"
+  },
+  "2146": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 17,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神的得胜者》(sg 第4册第18本)，章数6与清单8差2≤阈值2，前4章标题编号与内容一致；ezoe 原文5章正文（预备的信息/神的中心/神的得胜者…）另有序言，候选6章含“介言”。",
+   "confidence": "medium",
+   "title": "神的得胜者"
+  },
+  "2147": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 4,
+   "book": 42,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src 状态为 absorbed，标注入口已并入“属灵书报/195新约中启示的基督”，故本号应指向该目标而非独立成书。",
+   "confidence": "high",
+   "title": "新约中所启示的基督"
+  },
+  "2148": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 13,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "神的经纶"
+  },
+  "2150": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 15,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《关于主的恢复》(sg 第4册第16本)，章数8与清单7差1≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "关于主的恢复"
+  },
+  "2154": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 46,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《完全明白神的话》(sg 第4册第47本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "完全明白神的话"
+  },
+  "2155": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 42,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《人人要说神的话》(sg 第2册第43本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "人人要说神的话"
+  },
+  "2156": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 41,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《聚会来说神的话》(sg 第2册第42本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "聚会来说神的话"
+  },
+  "2158": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 26,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《小排聚会的关键》(sg 第2册第27本)，章数7与清单7差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "小排聚会的关键"
+  },
+  "2161": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 21,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神新约的经纶》(sg 第4册第22本)，章数45与清单44差1≤阈值4.4，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神新约的经纶"
+  },
+  "2163": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 21,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《关于生命与实行的信息》(sg 第1册第22本)，章数24与清单24差0≤阈值2.4，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "关于生命与实行的信息"
+  },
+  "2166": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 1,
+   "book": 26,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src 状态为 absorbed，标注入口已并入“属灵书报/030我们急切的需要—灵与生命”，故本号应指向该目标而非独立成书。",
+   "confidence": "high",
+   "title": "我们急切的需要一灵与生命"
+  },
+  "2167": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 14,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "1988年全时间训练－为着福音开展的信息"
+  },
+  "2168": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 1,
+   "book": 22,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src 状态为 absorbed，标注入口已并入“属灵书报/026生命的話”，故本号应指向该目标而非独立成书。",
+   "confidence": "high",
+   "title": "1988年全时间训练－生命的话"
+  },
+  "2169": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 29,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《荣耀的异象与十字架的道路》(sg 第4册第30本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "荣耀的异象与十字架的道路"
+  },
+  "2171": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 20,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《生命的经历与长大》(sg 第1册第21本)，章数31与清单31差0≤阈值3.1，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "生命的经历与长大"
+  },
+  "2173": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 48,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《日日在更新》(sg 第2册第49本)，章数2与清单2差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "日日在更新"
+  },
+  "2174": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 11,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《那灵》(sg 第4册第12本)，章数12与清单12差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "那灵"
+  },
+  "2175": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 16,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《三一神作三部分人的生命》(sg 第4册第17本)，章数8与清单8差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "三一神作三部分人的生命"
+  },
+  "2176": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 4,
+   "book": 22,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src 状态为 absorbed，标注入口已并入“属灵书报/173神新约经纶中的奥祕”，故本号应指向该目标而非独立成书。",
+   "confidence": "high",
+   "title": "神新约经纶中的奥秘"
+  },
+  "2179": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 15,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "神的福音"
+  },
+  "2181": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 19,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神的经纶与分赐》(sg 第4册第20本)，章数10与清单10差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神的经纶与分赐"
+  },
+  "2182": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 29,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神圣分赐的异象与新路实行的指引》(sg 第2册第30本)，章数10与清单10差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神圣分赐的异象与新路实行的指引"
+  },
+  "2183": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 46,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《关于神圣分赐更深的研读》(sg 第2册第47本)，章数15与清单17差2≤阈值2，前4章标题编号与内容一致；ezoe 原文目录15章，与候选15章完全吻合。",
+   "confidence": "medium",
+   "title": "关于神圣分赐更深的研读"
+  },
+  "2184": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 25,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《申言的实行》(sg 第2册第26本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "申言的实行"
+  },
+  "2185": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 13,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《使徒的教训》(sg 第3册第14本)，章数12与清单12差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "使徒的教训"
+  },
+  "2187": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 9,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《在神圣三一里并同神圣三一活着》(sg 第1册第10本)，章数13与清单13差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "在神圣三一里并同神圣三一活着"
+  },
+  "2188": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 7,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《圣经中的五大奥秘》(sg 第4册第8本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "圣经中的五大奥秘"
+  },
+  "2190": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 16,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "神在祂经纶中的律法与恩典"
+  },
+  "2191": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 53,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《至宝的基督》(sg 第4册第54本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "至宝的基督"
+  },
+  "2192": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 3,
+   "book": 31,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src 状态为 absorbed，标注入口已并入“属灵书报/118一九九○年秋全时间训练信息合辑”，故本号应指向该目标而非独立成书。",
+   "confidence": "high",
+   "title": "一九九〇年秋全时间训练信息合辑"
+  },
+  "2193": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 48,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《在旧造里撒但的混乱以及为着新造的神圣经纶》(sg 第4册第49本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "在旧造里撒但的混乱以及为着新造的神圣经纶"
+  },
+  "2194": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 14,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《得胜者》(sg 第4册第15本)，章数6与清单6差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "得胜者"
+  },
+  "2195": {
+   "verdict": "absorbed",
+   "series": "bio",
+   "volume": 1,
+   "book": 31,
+   "chapter": 0,
+   "chapterTitle": "神生命救恩的第一步－重生",
+   "evidence": "src 状态为 absorbed，标注入口已并入“高峰真理/05第五册/神生命救恩”，故本号应指向该目标而非独立成书。",
+   "confidence": "high",
+   "title": "神生命的救恩"
+  },
+  "2196": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 17,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "神在祂与人联结中的历史"
+  },
+  "2199": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 27,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神在人里的行动》(sg 第4册第28本)，章数11与清单11差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神在人里的行动"
+  },
+  "2200": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 20,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《在神与人关系里生机的联结》(sg 第3册第21本)，章数6与清单6差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "在神与人关系里生机的联结"
+  },
+  "2201": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 18,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "经过过程的神圣三一之分赐与超越基督之输供的结果"
+  },
+  "2202": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 19,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《生命的基本功课》(sg 第1册第20本)，章数20与清单20差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "生命的基本功课"
+  },
+  "2203": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 18,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《基督徒的生活》(sg 第1册第19本)，章数17与清单17差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "基督徒的生活"
+  },
+  "2204": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 47,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《禧年》(sg 第4册第48本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "禧年"
+  },
+  "2205": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 1,
+   "book": 8,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src 状态为 absorbed，标注入口已并入“属灵书报/012在灵里与主互信的生活”，故本号应指向该目标而非独立成书。",
+   "confidence": "high",
+   "title": "在灵里与主互住的生活"
+  },
+  "2207": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 19,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "经过过程之神圣三一在信徒里的分赐变化并建造"
+  },
+  "2208": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 33,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《为着神圣经纶的神圣分赐》(sg 第4册第34本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "为着神圣经纶的神圣分赐"
+  },
+  "2209": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 2,
+   "book": 10,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src 状态为 absorbed，标注入口已并入“属灵书报/060基督的中心和普及”，故本号应指向该目标而非独立成书。",
+   "confidence": "high",
+   "title": "基督的中心与普及"
+  },
+  "2210": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 9,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《那灵同我们的灵》(sg 第4册第10本)，章数14与清单14差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "那灵同我们的灵"
+  },
+  "2216": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 10,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《住在主里面，享受主生命》(sg 第1册第11本)，章数7与清单7差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "住在主里面，享受主生命"
+  },
+  "2217": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 20,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "三一神终极完成之灵与信徒重生之灵联结的果效"
+  },
+  "2219": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 12,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《生命信息》(sg 第1册第13本)，章数75与清单75差0≤阈值7.5，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "生命信息"
+  },
+  "2220": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 21,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "神人"
+  },
+  "2221": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 41,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《一个在灵里之人的自传》(sg 第3册第42本)，章数11与清单10差1≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "一个在灵里之人的自传"
+  },
+  "2222": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 20,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《享受基督活而实际的路》(sg 第4册第21本)，章数7与清单8差1≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "享受基督活而实际的路"
+  },
+  "2224": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 17,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《新耶路撒冷的解释应用于寻求的信徒》(sg 第3册第18本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "新耶路撒冷的解释应用于寻求的信徒"
+  },
+  "2225": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 26,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神救恩生机的一面》(sg 第4册第27本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神救恩生机的一面"
+  },
+  "2239": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 15,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神人的生活》(sg 第3册第16本)，章数17与清单17差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神人的生活"
+  },
+  "2240": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 45,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《三一神的启示与行动》(sg 第3册第46本)，章数12与清单12差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "三一神的启示与行动"
+  },
+  "2242": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 22,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "基督的三个时期－成肉体总括与加强"
+  },
+  "2243": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 23,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "基督为父用神圣的荣耀所荣耀的结果"
+  },
+  "2244": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 24,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "经历神生机的救恩等于在基督的生命中作王"
+  },
+  "2245": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 2,
+   "book": 20,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src 状态为 absorbed，标注入口已并入“属灵书报/070福音的託付”，故本号应指向该目标而非独立成书。",
+   "confidence": "high",
+   "title": "速兴起传福音"
+  },
+  "2246": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 42,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《作主合用的器皿》(sg 第3册第43本)，章数12与清单12差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "作主合用的器皿"
+  },
+  "2247": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 5,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《基督的奥秘》(sg 第4册第6本)，章数11与清单11差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "基督的奥秘"
+  },
+  "2253": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 44,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《从天上来的异象》(sg 第4册第45本)，章数6与清单6差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "从天上来的异象"
+  },
+  "2255": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 28,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神的启示和异象》(sg 第4册第29本)，章数10与清单10差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神的启示和异象"
+  },
+  "2256": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 45,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《真理信息》(sg 第4册第46本)，章数11与清单11差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "真理信息"
+  },
+  "2257": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 51,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《不要爱世界》(sg 第3册第52本)，章数11与清单11差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "不要爱世界"
+  },
+  "2258": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 2,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《坐行站》(sg 第4册第3本)，章数4与清单3差1≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "坐行站"
+  },
+  "2259": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 2,
+   "book": 19,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《这人将来如何》(ni 第2册第20本)，章数11与清单11差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "这人将来如何"
+  },
+  "2260": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 52,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《享受基督》(sg 第4册第53本)，章数6与清单6差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "享受基督"
+  },
+  "2264": {
+   "verdict": "mapped",
+   "series": null,
+   "volume": null,
+   "book": null,
+   "chapter": null,
+   "chapterTitle": null,
+   "entries": [
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 0
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 1
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 2
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 3
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 4
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 5
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 6
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 7
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 8
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 9
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 10
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 11
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 12
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 13
+    },
+    {
+     "series": "sjzl",
+     "volume": 1,
+     "book": 14
+    }
+   ],
+   "evidence": "圣经之旅：整卷系列 → sjzl 15 册（spine 547 章 vs 库内 270 章，缺服事者手册 15 册，已有部分映射）",
+   "confidence": "high",
+   "title": "圣经之旅"
+  },
+  "2265": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 37,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《基督徒的趋向》(sg 第3册第38本)，章数8与清单8差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "基督徒的趋向"
+  },
+  "2266": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 2,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《生命长大的路线》(sg 第1册第3本)，章数9与清单9差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "生命长大的路线"
+  },
+  "2267": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 3,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《圣经中关于生命的重要启示》(sg 第1册第4本)，章数16与清单16差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "圣经中关于生命的重要启示"
+  },
+  "2268": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 34,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《清心的人》(sg 第3册第35本)，章数10与清单10差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "清心的人"
+  },
+  "2269": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 4,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《经历基督》(sg 第1册第5本)，章数23与清单23差0≤阈值2.3，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "经历基督"
+  },
+  "2270": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 52,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《向律法死,向神活》(sg 第3册第53本)，章数7与清单7差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "向律法死，向神活"
+  },
+  "2272": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 1,
+   "book": 7,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src 状态为 absorbed，标注入口已并入“属灵书报/011基督在信徒里面长大使神的旨意得完成”，故本号应指向该目标而非独立成书。",
+   "confidence": "high",
+   "title": "基督在信徒里面长大使神的定旨得完成"
+  },
+  "2273": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 40,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《人的各部分》(sg 第3册第41本)，章数3与清单3差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "人的各部分"
+  },
+  "2274": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 4,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《基督包罗万有的灵》(sg 第4册第5本)，章数2与清单2差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "基督包罗万有的灵"
+  },
+  "2275": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 53,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《在圣灵里的浸》(sg 第3册第54本)，章数1与清单2差1≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "在圣灵里的浸"
+  },
+  "2276": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 46,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《使徒保罗两个最大的祷告》(sg 第3册第47本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "使徒保罗两个最大的祷告"
+  },
+  "2277": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 33,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《国度与召会》(sg 第1册第34本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "国度与召会"
+  },
+  "2278": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 43,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《一个在神计划中的青年人》(sg 第3册第44本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "一个在神计划中的青年人"
+  },
+  "2279": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 44,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《与青年人的交通》(sg 第3册第45本)，章数3与清单3差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "与青年人的交通"
+  },
+  "2280": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 5,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《经历基督作生命为着召会的建造》(sg 第1册第6本)，章数15与清单15差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "经历基督作生命为着召会的建造"
+  },
+  "2281": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 25,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "真理、生命、召会、福音－主恢复中的四大支柱"
+  },
+  "2282": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 39,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《属灵的实际》(sg 第3册第40本)，章数18与清单18差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "属灵的实际"
+  },
+  "2283": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 3,
+   "book": 38,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src 状态为 absorbed，标注入口已并入“属灵书报/126基督并他钉十字架”，故本号应指向该目标而非独立成书。",
+   "confidence": "high",
+   "title": "基督并祂钉十字架"
+  },
+  "2284": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 16,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《为神说话》(sg 第3册第17本)，章数7与清单7差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "为神说话"
+  },
+  "2285": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 54,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神中心的思想》(sg 第4册第55本)，章数14与清单14差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神中心的思想"
+  },
+  "2286": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 56,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神圣的水流》(sg 第4册第57本)，章数1与清单2差1≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神圣的水流"
+  },
+  "2287": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 55,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《我们人的灵》(sg 第4册第56本)，章数10与清单10差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "我们人的灵"
+  },
+  "2288": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 30,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神建造的概论》(sg 第3册第31本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神建造的概论"
+  },
+  "2289": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 51,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《圣灵的工作》(sg 第4册第52本)，章数6与清单6差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "圣灵的工作"
+  },
+  "2290": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 14,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《成熟的生命》(sg 第1册第15本)，章数25与清单25差0≤阈值2.5，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "成熟的生命"
+  },
+  "2291": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 49,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神永远的心意与撒但反抗的计谋》(sg 第4册第50本)，章数3与清单3差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神永远的心意与撒但反抗的计谋"
+  },
+  "2293": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 63,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "正确的姊妹：sg 4:63 已有第一部 36 篇（与 ezoe/mana 第一章「出埃及记这卷书…」同源）；全集 77 篇的续一 20+续二 21 篇线上 mana 可抓，待补抓（当前入口指向已有第一部）",
+   "confidence": "medium",
+   "title": "正确的姊妹"
+  },
+  "2294": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 6,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《基督徒生命成熟的路》(sg 第1册第7本)，章数14与清单14差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "基督徒生命成熟的路"
+  },
+  "2295": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 0,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《七灵为着众地方召会》(sg 第2册第1本)，章数10与清单10差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "七灵－为着众地方召会"
+  },
+  "2296": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 14,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神建造的异象》(sg 第3册第15本)，章数19与清单19差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神建造的异象"
+  },
+  "2297": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 16,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《再论生命的认识》(sg 第1册第17本)，章数21与清单21差0≤阈值2.1，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "再论生命的认识"
+  },
+  "2298": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 9,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《一个新人》(sg 第2册第10本)，章数7与清单7差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "一个新人"
+  },
+  "2299": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 49,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《如何为主用》(sg 第2册第50本)，章数6与清单6差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "如何为主用"
+  },
+  "2300": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 32,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《新约圣经中奇妙的基督》(sg 第3册第33本)，章数24与清单24差0≤阈值2.4，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "新约圣经中奇妙的基督"
+  },
+  "2301": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 11,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《生命经历的基本原则》(sg 第1册第12本)，章数18与清单18差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "生命经历的基本原则"
+  },
+  "2302": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 2,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《享受基督使祂得扩增》(sg 第2册第3本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "享受基督使祂得扩增"
+  },
+  "2303": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 1,
+   "book": 17,
+   "chapter": 10,
+   "chapterTitle": "爱神",
+   "evidence": "ni 同题篇（12-gram 覆盖率≥0.7，线上内容与 ni 篇同源）：爱神",
+   "confidence": "medium",
+   "title": "爱神"
+  },
+  "2305": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 37,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《帐幕的属灵应用》(sg 第4册第38本)，章数12与清单12差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "帐幕的属灵应用"
+  },
+  "2306": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 13,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《罗马书中所启示在基督的生命里得救》(sg 第1册第14本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "罗马书中所启示在基督的生命里得救"
+  },
+  "2307": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 32,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神圣的经纶》(sg 第4册第33本)，章数15与清单15差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神圣的经纶"
+  },
+  "2308": {
+   "verdict": "mapped",
+   "series": null,
+   "volume": null,
+   "book": null,
+   "chapter": null,
+   "chapterTitle": null,
+   "entries": [
+    {
+     "series": "jkhy",
+     "volume": 1,
+     "book": 0
+    },
+    {
+     "series": "jkhy",
+     "volume": 1,
+     "book": 1
+    },
+    {
+     "series": "jkhy",
+     "volume": 1,
+     "book": 2
+    },
+    {
+     "series": "jkhy",
+     "volume": 1,
+     "book": 3
+    },
+    {
+     "series": "jkhy",
+     "volume": 1,
+     "book": 4
+    }
+   ],
+   "evidence": "健康话语的规范：整卷系列 → jkhy 5 册（spine 96 章 vs 库内 102 章）",
+   "confidence": "high",
+   "title": "健康话语的规范"
+  },
+  "2309": {
+   "verdict": "mapped",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 8,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《宇宙的奥秘与人生的意义》(fuyintiandi 第1册第9本)，章数9与清单9差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "宇宙的奥秘与人生的意义"
+  },
+  "2310": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 26,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "福乐的人生"
+  },
+  "2311": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 6,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神经纶中的两大奥秘》(sg 第4册第7本)，章数5与清单5差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神经纶中的两大奥秘"
+  },
+  "2312": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 45,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《为着建造基督的身体讲说基督》(sg 第2册第46本)，章数12与清单12差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "为着建造基督的身体讲说基督"
+  },
+  "2313": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 25,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《加拉太、以弗所、腓立比、歌罗西书中的经历基督》(sg 第1册第26本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "加拉太以弗所腓立比歌罗西书中的经历基督"
+  },
+  "2314": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 1,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《召会是基督的身体》(sg 第2册第2本)，章数21与清单21差0≤阈值2.1，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "召会是基督的身体"
+  },
+  "2315": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 15,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《生命经历的实际功课》(sg 第1册第16本)，章数18与清单18差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "生命经历的实际功课"
+  },
+  "2316": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 1,
+   "book": 17,
+   "chapter": 7,
+   "chapterTitle": "告诉祂",
+   "evidence": "ni 同题篇（12-gram 覆盖率≥0.7，线上内容与 ni 篇同源）：告诉祂",
+   "confidence": "medium",
+   "title": "告诉祂"
+  },
+  "2320": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 15,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《传扬高品福音的生活》(sg 第2册第16本)，章数7与清单7差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "传扬高品福音的生活"
+  },
+  "2321": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 27,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "对全时间受训者开训的话－关于规律与意见"
+  },
+  "2322": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 23,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神的桥梁与出路》(sg 第4册第24本)，章数8与清单8差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "神的桥梁与出路"
+  },
+  "2323": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 30,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《教师训练》(sg 第2册第31本)，章数4与清单4差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "教师训练"
+  },
+  "2324": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 28,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "因信而活"
+  },
+  "2325": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 29,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "在基督里"
+  },
+  "2326": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 17,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《为着生命的长大对付我们内里的诸部分》(sg 第1册第18本)，章数9与清单9差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "为着生命的长大，对付我们内里的诸部分"
+  },
+  "2328": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 6,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《国度之于信徒》(sg 第2册第7本)，章数10与清单10差0≤阈值2，前4章标题编号与内容一致。",
+   "confidence": "high",
+   "title": "国度之于信徒"
+  },
+  "2332": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 30,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "基督是道路真理和生命"
+  },
+  "2340": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 31,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "圣灵的印记"
+  },
+  "2365": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 32,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "经历基督的秘诀"
+  },
+  "2366": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 33,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "得胜者与得胜的生命"
+  },
+  "2367": {
+   "verdict": "mapped",
+   "series": "zj",
+   "volume": 3,
+   "book": 34,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "你知道自己得救么"
+  },
+  "3001": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 22,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《灵与灵的事奉》（sg 系列 vol2/book22），章节数 8 与清单 8 相差 0，在阈值 max(2, 8*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "灵与灵的事奉"
+  },
+  "3002": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 28,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《教会的见证与立场》（sg 系列 vol1/book28），章节数 15 与清单 14 相差 1，在阈值 max(2, 14*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。ezoe 目录按「三个部分」分组，库内候选第一至四篇对应第一部分各篇，另多「开头的话」一篇。",
+   "confidence": "medium",
+   "title": "教会的见证与立场"
+  },
+  "3003": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 28,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《祭司的体系》（sg 系列 vol2/book28），章节数 18 与清单 18 相差 0，在阈值 max(2, 18*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "祭司的体系"
+  },
+  "3004": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 2,
+   "book": 9,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《工作的再思》（ni 系列 vol2/book9），章节数 11 与清单 11 相差 0，在阈值 max(2, 11*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。ezoe 首条为「引言」而库内首条为「自序」，但第一至十章标题逐条吻合，判为同书。",
+   "confidence": "high",
+   "title": "工作的再思"
+  },
+  "3005": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 3,
+   "book": 0,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "教会的正统：源 ezoe 3005 的 8 章全为 skipped 空壳，ni 3:0《教会的正统、权柄与顺服》29 章含完整 8 章正文",
+   "confidence": "medium",
+   "title": "教会的正统"
+  },
+  "3007": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 3,
+   "book": 4,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《教会的事务》（ni 系列 vol3/book4），章节数 13 与清单 13 相差 0，在阈值 max(2, 13*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "教会的事务"
+  },
+  "3008": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 29,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《认识教会》（sg 系列 vol1/book29），章节数 6 与清单 6 相差 0，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "认识教会"
+  },
+  "3009": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 11,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《长老治会》（sg 系列 vol3/book11），章节数 15 与清单 15 相差 0，在阈值 max(2, 15*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "长老治会"
+  },
+  "3010": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 3,
+   "book": 6,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神话语的职事》（ni 系列 vol3/book6），章节数 18 与清单 18 相差 0，在阈值 max(2, 18*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "神话语的职事"
+  },
+  "3011": {
+   "verdict": "mapped",
+   "series": "ni",
+   "volume": 3,
+   "book": 5,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《主工人的性格》（ni 系列 vol3/book5），章节数 10 与清单 10 相差 0，在阈值 max(2, 10*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "主工人的性格"
+  },
+  "3016": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 35,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《正当教会生活的恢复》（sg 系列 vol1/book35），章节数 21 与清单 21 相差 0，在阈值 max(2, 21*10%)=2.1 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "正当教会生活的恢复"
+  },
+  "3020": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 0,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《性格》（sg 系列 vol4/book0），章节数 7 与清单 7 相差 0，在阈值 max(2, 7*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "性格"
+  },
+  "3021": {
+   "verdict": "absorbed",
+   "series": "jpl",
+   "volume": 1,
+   "book": 0,
+   "chapter": 24,
+   "chapterTitle": "",
+   "evidence": "src.status=absorbed，标明已并入《解剖毒瘤/025附件三：《神人》诉讼案判决书》；库内无独立同名候选，按源数据判为吸收合并，target 指向并入库。",
+   "confidence": "high",
+   "title": "“神人”诉讼案判决书"
+  },
+  "3022": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 106,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "一封公开的信"
+  },
+  "3025": {
+   "verdict": "mapped",
+   "series": null,
+   "volume": null,
+   "book": null,
+   "chapter": null,
+   "chapterTitle": null,
+   "entries": [
+    {
+     "series": "sg",
+     "volume": 3,
+     "book": 0
+    },
+    {
+     "series": "sg",
+     "volume": 3,
+     "book": 1
+    },
+    {
+     "series": "sg",
+     "volume": 3,
+     "book": 2
+    },
+    {
+     "series": "sg",
+     "volume": 3,
+     "book": 3
+    },
+    {
+     "series": "sg",
+     "volume": 3,
+     "book": 4
+    },
+    {
+     "series": "sg",
+     "volume": 3,
+     "book": 5
+    },
+    {
+     "series": "sg",
+     "volume": 3,
+     "book": 6
+    },
+    {
+     "series": "sg",
+     "volume": 3,
+     "book": 7
+    },
+    {
+     "series": "sg",
+     "volume": 3,
+     "book": 8
+    },
+    {
+     "series": "sg",
+     "volume": 3,
+     "book": 9
+    },
+    {
+     "series": "sg",
+     "volume": 3,
+     "book": 10
+    }
+   ],
+   "evidence": "长老训练：整卷系列 → sg 第3辑 11 册（spine 116 章 = 库内 116 章完全一致）",
+   "confidence": "high",
+   "title": "长老训练"
+  },
+  "3028": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 3,
+   "book": 29,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src.status=absorbed，标明已并入《属灵书报/116当前的角我们当前的需要》；库内虽有同名候选（sg vol3/book29，4 章），按源数据判为吸收合并，target 指向并入库。",
+   "confidence": "high",
+   "title": "当前的角声与当前的需要"
+  },
+  "3029": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 24,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《应时的话》（sg 系列 vol1/book24），章节数 3 与清单 3 相差 0，在阈值 max(2, 3*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "应时的话"
+  },
+  "3030": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 44,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《成全圣徒与基督身体的建造》（sg 系列 vol2/book44），章节数 4 与清单 4 相差 0，在阈值 max(2, 4*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "成全圣徒与基督身体的建造"
+  },
+  "3031": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 7,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神的经纶与基督身体的建造》（sg 系列 vol2/book7），章节数 6 与清单 6 相差 0，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "神的经纶与基督身体的建造"
+  },
+  "3032": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 107,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "基督的身体"
+  },
+  "3033": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 31,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《三一神在祂神圣三一生机联结里的生机体》（sg 系列 vol4/book31），章节数 5 与清单 5 相差 0，在阈值 max(2, 5*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "三一神在祂神圣三一生机联结里的生机体"
+  },
+  "3035": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 19,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《新路生机的实行》（sg 系列 vol3/book19），章节数 6 与清单 6 相差 0，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。个别用字差异（復/复），标题实质一致。",
+   "confidence": "high",
+   "title": "新路生机的实行"
+  },
+  "3036": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 43,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《关于建造基督身体更进一步的亮光》（sg 系列 vol2/book43），章节数 5 与清单 5 相差 0，在阈值 max(2, 5*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "关于建造基督身体更进一步的亮光"
+  },
+  "3038": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 4,
+   "book": 57,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src.status=absorbed，标明已并入《属灵书报/210实行主当前恢復之路》；库内虽有同名候选（sg vol4/book57，3 章），按源数据判为吸收合并，target 指向并入库。",
+   "confidence": "high",
+   "title": "实行主当前恢复之路"
+  },
+  "3044": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 38,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《主今日恢复中的召会生活》（sg 系列 vol1/book38），章节数 5 与清单 5 相差 0，在阈值 max(2, 5*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "主今日恢复中的召会生活"
+  },
+  "3056": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 4,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《对基督身体的透视》（sg 系列 vol2/book4），章节数 4 与清单 4 相差 0，在阈值 max(2, 4*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。第二篇标题库内作「元素、素质」，ezoe 作「元素、素质与实际」，属同书。",
+   "confidence": "high",
+   "title": "对基督身体的透视"
+  },
+  "3061": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 23,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《关于活力排之急切需要的交通》（sg 系列 vol2/book23），章节数 25 与清单 27 相差 2，在阈值 max(2, 27*10%)=2.7 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。库内较 ezoe 少 2 章，但前 4 章标题完全一致。",
+   "confidence": "medium",
+   "title": "关于活力排之急切需要的交通"
+  },
+  "3062": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 3,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《基督身体的构成与建造》（sg 系列 vol2/book3），章节数 6 与清单 6 相差 0，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "基督身体的构成与建造"
+  },
+  "3063": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 108,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "一个身体和一位灵"
+  },
+  "3064": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 109,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "关于主的恢复和我们当前的需要"
+  },
+  "3070": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 110,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "异象的高峰与基督身体的实际"
+  },
+  "3071": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 111,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "关于相调的实行"
+  },
+  "3072": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 112,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "过照着神启示之高峰的生活"
+  },
+  "3074": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 26,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《过照着圣经中神圣启示高峰之生活实行的路》（sg 系列 vol3/book26），章节数 6 与清单 6 相差 0，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "过照着圣经中神圣启示高峰之生活实行的路"
+  },
+  "3075": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 25,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《圣经中管制并支配我们的异象》（sg 系列 vol3/book25），章节数 5 与清单 5 相差 0，在阈值 max(2, 5*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "圣经中管制并支配我们的异象"
+  },
+  "3076": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 113,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "为着基督身体之建造十大紧要的一"
+  },
+  "3077": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 114,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "如何作同工与长老并如何履行同工与长老的义务"
+  },
+  "3078": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 115,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "神圣奥秘的范围"
+  },
+  "3079": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 116,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "活力排"
+  },
+  "3080": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 117,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "新约的职事以及使徒的教训和交通"
+  },
+  "3081": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 118,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "主恢复中划时代的带领"
+  },
+  "3082": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 25,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《神的杰作》（sg 系列 vol4/book25），章节数 9 与清单 9 相差 0，在阈值 max(2, 9*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "神的杰作"
+  },
+  "3083": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 21,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《信徒聚会并事奉的正路》（sg 系列 vol2/book21），章节数 7 与清单 7 相差 0，在阈值 max(2, 7*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "信徒聚会并事奉的正路"
+  },
+  "3084": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 33,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《推动主恢复的新路》（sg 系列 vol2/book33），章节数 7 与清单 7 相差 0，在阈值 max(2, 7*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "推动主恢复的新路"
+  },
+  "3085": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 33,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《善于教导与固守真道的奥秘》（sg 系列 vol3/book33），章节数 7 与清单 7 相差 0，在阈值 max(2, 7*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "善于教导与固守真道的奥秘"
+  },
+  "3087": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 119,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "对同工长老们以及爱主寻求主者爱心的话"
+  },
+  "3089": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 37,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《召会实际的彰显》（sg 系列 vol1/book37），章节数 22 与清单 22 相差 0，在阈值 max(2, 22*10%)=2.2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "召会实际的彰显"
+  },
+  "3090": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 13,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《结常存的果子》（sg 系列 vol2/book13），章节数 29 与清单 29 相差 0，在阈值 max(2, 29*10%)=2.9 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "结常存的果子"
+  },
+  "3091": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 39,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《实行召会生活的基本原则》（sg 系列 vol1/book39），章节数 6 与清单 6 相差 0，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "实行召会生活的基本原则"
+  },
+  "3092": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 5,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《跟上时代重建圣殿》（sg 系列 vol2/book5），章节数 14 与清单 14 相差 0，在阈值 max(2, 14*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "跟上时代重建圣殿"
+  },
+  "3093": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 41,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《召会生活中事奉的基本原则》（sg 系列 vol1/book41），章节数 6 与清单 6 相差 0，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "召会生活中事奉的基本原则"
+  },
+  "3094": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 36,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《召会生活之恢复极重要的因素》（sg 系列 vol1/book36），章节数 6 与清单 6 相差 0，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "召会生活之恢复极重要的因素"
+  },
+  "3095": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 12,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《历史与启示》（sg 系列 vol2/book12），章节数 28 与清单 28 相差 0，在阈值 max(2, 28*10%)=2.8 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "历史与启示"
+  },
+  "3097": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 120,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "如何带领少年人丨如何带领少年人"
+  },
+  "3098": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 14,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《在大专校园传扬福音》（sg 系列 vol2/book14），章节数 3 与清单 3 相差 0，在阈值 max(2, 3*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "在大专校园传扬福音"
+  },
+  "3101": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 121,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "召会的三方面之一－召会的意义"
+  },
+  "3102": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 122,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "召会的三方面之二－召会的历程"
+  },
+  "3103": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 123,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "召会的三方面之三－召会的组织"
+  },
+  "3104": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 40,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《主恢复当前的进展》（sg 系列 vol2/book40），章节数 6 与清单 6 相差 0，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "主恢复当前的进展"
+  },
+  "3105": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 40,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《召会实际并生机的建造》（sg 系列 vol1/book40），章节数 9 与清单 9 相差 0，在阈值 max(2, 9*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "召会实际并生机的建造"
+  },
+  "3108": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 24,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《如何聚会》（sg 系列 vol2/book24），章节数 23 与清单 23 相差 0，在阈值 max(2, 23*10%)=2.3 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "如何聚会"
+  },
+  "3109": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 39,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《实行主当前行动之路》（sg 系列 vol2/book39），章节数 10 与清单 10 相差 0，在阈值 max(2, 10*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "实行主当前行动之路"
+  },
+  "3110": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 31,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《申言建造召会》（sg 系列 vol2/book31），章节数 12 与清单 12 相差 0，在阈值 max(2, 12*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "申言建造召会"
+  },
+  "3111": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 47,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《时代的异象》（sg 系列 vol2/book47），章节数 3 与清单 3 相差 0，在阈值 max(2, 3*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "时代的异象"
+  },
+  "3112": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 12,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《如何治理召会》（sg 系列 vol3/book12），章节数 9 与清单 9 相差 0，在阈值 max(2, 9*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "如何治理召会"
+  },
+  "3113": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 21,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《为着建造基督的身体那合乎圣经的聚会与事奉之路》（sg 系列 vol3/book21），章节数 29 与清单 29 相差 0，在阈值 max(2, 29*10%)=2.9 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "为着建造基督的身体那合乎圣经的聚会与事奉之路"
+  },
+  "3116": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 42,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《召会的立场与召会的聚会》（sg 系列 vol1/book42），章节数 5 与清单 5 相差 0，在阈值 max(2, 5*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "召会的立场与召会的聚会"
+  },
+  "3117": {
+   "verdict": "absorbed",
+   "series": "sg",
+   "volume": 3,
+   "book": 24,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "src.status=absorbed，标明已并入《属灵书报/111为着建造基督的身体那合乎忠信殷勤的传扬真理---关于文字服事》；库内无独立同名候选，按源数据判为吸收合并，target 指向并入库。",
+   "confidence": "high",
+   "title": "忠信殷勤的传扬真理－关于文字服事"
+  },
+  "3119": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 32,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《主今日恢复的进展》（sg 系列 vol2/book32），章节数 10 与清单 10 相差 0，在阈值 max(2, 10*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "主今日恢复的进展"
+  },
+  "3120": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 17,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《凭生命的路传扬福音》（sg 系列 vol2/book17），章节数 13 与清单 13 相差 0，在阈值 max(2, 13*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "凭生命的路传扬福音"
+  },
+  "3121": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 1,
+   "book": 23,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《在生命中尽基督身体恩赐的功用》（sg 系列 vol1/book23），章节数 8 与清单 8 相差 0，在阈值 max(2, 8*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "在生命中尽基督身体恩赐的功用"
+  },
+  "3125": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 3,
+   "book": 28,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "在神行动中…：cleanup-map 已证 jh 单章合订 ≡ sg 八篇细分（等价），清单 2 章系口径差异，映射 sg 3:28",
+   "confidence": "high",
+   "title": "在神行动中正确的领导下留在神经纶独一的新约职事里"
+  },
+  "3175": {
+   "verdict": "mapped",
+   "series": "jh",
+   "volume": 1,
+   "book": 124,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "mana 书报合辑 3175（5 篇）补抓追加到 jh 卷末",
+   "confidence": "high",
+   "title": "关于主的恢复之工作的交通"
+  },
+  "3177": {
+   "verdict": "missing",
+   "series": null,
+   "volume": null,
+   "book": null,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "name_matches 为空且 src 为 null，库内未找到同名候选；清单 0 章，ezoe 亦无对应来源索引信息，判为缺书。",
+   "confidence": "high",
+   "title": "在神行动中的移民"
+  },
+  "4001": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 50,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《圣经提要》（sg 系列 vol4/book50），章节数 45 与清单 44 相差 1，在阈值 max(2, 44*10%)=4.4 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。库内首篇为「内容提要」，其后四十四卷书与 ezoe 目录逐卷对应。",
+   "confidence": "medium",
+   "title": "圣经提要"
+  },
+  "4002": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 35,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《认识圣经》（sg 系列 vol4/book35），章节数 4 与清单 4 相差 0，在阈值 max(2, 4*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "认识圣经"
+  },
+  "4005": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 59,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《以西结的异象》（sg 系列 vol4/book59），章节数 24 与清单 24 相差 0，在阈值 max(2, 24*10%)=2.4 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "以西结的异象"
+  },
+  "4009": {
+   "verdict": "mapped",
+   "series": "reading",
+   "volume": 1,
+   "book": 29,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "读经之路"
+  },
+  "4010": {
+   "verdict": "mapped",
+   "series": null,
+   "volume": null,
+   "book": null,
+   "chapter": null,
+   "chapterTitle": null,
+   "entries": [
+    {
+     "series": "zlyd",
+     "volume": 1,
+     "book": 0
+    },
+    {
+     "series": "zlyd",
+     "volume": 1,
+     "book": 1
+    },
+    {
+     "series": "zlyd",
+     "volume": 1,
+     "book": 2
+    },
+    {
+     "series": "zlyd",
+     "volume": 1,
+     "book": 3
+    },
+    {
+     "series": "zlyd",
+     "volume": 1,
+     "book": 4
+    },
+    {
+     "series": "zlyd",
+     "volume": 1,
+     "book": 5
+    }
+   ],
+   "evidence": "圣经要道：整卷系列 → zlyd 6 卷（spine 60 章 = 库内 60 章完全一致）",
+   "confidence": "high",
+   "title": "圣经要道"
+  },
+  "4051": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 34,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《圣经中四个“七”的预言》（sg 系列 vol4/book34），章节数 6 与清单 6 相差 0，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。候选书名含引号「圣经中四个“七”的预言」，与清单及 ezoe 为同一书。",
+   "confidence": "high",
+   "title": "圣经中四个七的预言"
+  },
+  "4063": {
+   "verdict": "mapped",
+   "series": null,
+   "volume": null,
+   "book": null,
+   "chapter": null,
+   "chapterTitle": null,
+   "entries": [
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 0
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 1
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 2
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 3
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 4
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 5
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 6
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 7
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 8
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 9
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 10
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 11
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 12
+    },
+    {
+     "series": "xyzl",
+     "volume": 1,
+     "book": 13
+    }
+   ],
+   "evidence": "新约总论：11-05 cleanup 已并入 xyzl 14 册（cleanup-books ABSORB）",
+   "confidence": "high",
+   "title": "新约总论"
+  },
+  "4086": {
+   "verdict": "mapped",
+   "series": "jd",
+   "volume": 1,
+   "book": 10,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《罗马书结晶读经》（jd 系列 vol1/book10），章节数 27 与清单 26 相差 1，在阈值 max(2, 26*10%)=2.6 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。库内首篇为「纲目」，其后各篇与 ezoe 目录一致。",
+   "confidence": "medium",
+   "title": "罗马书结晶读经"
+  },
+  "4128": {
+   "verdict": "mapped",
+   "series": "jd",
+   "volume": 1,
+   "book": 19,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《雅各书结晶读经》（jd 系列 vol1/book19），章节数 8 与清单 7 相差 1，在阈值 max(2, 7*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。库内首篇为「纲 目」，其后各篇与 ezoe 目录一致。",
+   "confidence": "medium",
+   "title": "雅各书结晶读经"
+  },
+  "4132": {
+   "verdict": "mapped",
+   "series": "jd",
+   "volume": 1,
+   "book": 6,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《雅歌结晶读经》（jd 系列 vol1/book6），章节数 13 与清单 12 相差 1，在阈值 max(2, 12*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。库内首篇为「纲 目」，其后各篇与 ezoe 目录一致。",
+   "confidence": "medium",
+   "title": "雅歌结晶读经"
+  },
+  "4157": {
+   "verdict": "mapped",
+   "series": "jd",
+   "volume": 1,
+   "book": 9,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《约翰福音结晶读经》（jd 系列 vol1/book9），章节数 17 与清单 16 相差 1，在阈值 max(2, 16*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。库内首篇为「纲 目」，其后各篇与 ezoe 目录一致。",
+   "confidence": "medium",
+   "title": "约翰福音结晶读经"
+  },
+  "4159": {
+   "verdict": "mapped",
+   "series": "jd",
+   "volume": 1,
+   "book": 21,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《基督的人性结晶读经》（jd 系列 vol1/book21），章节数 7 与清单 6 相差 1，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。库内首篇为「纲目」，其后各篇与 ezoe 目录一致。",
+   "confidence": "medium",
+   "title": "基督的人性结晶读经"
+  },
+  "4160": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 4,
+   "book": 18,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《罗马书中神完整的救恩结晶读经》（sg 系列 vol4/book18），章节数 7 与清单 6 相差 1，在阈值 max(2, 6*10%)=2 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。库内首篇为「纲目」，其后各篇与 ezoe 目录一致。",
+   "confidence": "medium",
+   "title": "罗马书中神完整的救恩结晶读经"
+  },
+  "4161": {
+   "verdict": "mapped",
+   "series": "sg",
+   "volume": 2,
+   "book": 8,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "库内唯一同名候选《由基督与召会的观点看新约概要》（sg 系列 vol2/book8），章节数 45 与清单 45 相差 0，在阈值 max(2, 45*10%)=4.5 内；ezoe 目录前 4 章标题与候选逐条对齐，确认同书。",
+   "confidence": "high",
+   "title": "由基督与召会的观点看新约概要"
+  },
+  "4297": {
+   "verdict": "mapped",
+   "series": "reading",
+   "volume": 1,
+   "book": 30,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "A 抓取 ezoe 4297 单篇正文（3 篇 128 段 13578 字）追加到 reading 卷末",
+   "confidence": "high",
+   "title": "圣经笔记─申命记"
+  },
+  "1004": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 0,
+   "chapterTitle": "有神",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "有神"
+  },
+  "1005": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 1,
+   "chapterTitle": "神爱世人",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "神爱世人"
+  },
+  "1006": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 2,
+   "chapterTitle": "神愿意",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "神愿意"
+  },
+  "1009": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 4,
+   "chapterTitle": "父亲的心",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "父亲的心"
+  },
+  "1010": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 5,
+   "chapterTitle": "看看耶稣",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "看看耶稣"
+  },
+  "1011": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 6,
+   "chapterTitle": "祂来为什么",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "祂来为什么"
+  },
+  "1012": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 7,
+   "chapterTitle": "逾越节的羔羊",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "逾越节的羔羊"
+  },
+  "1013": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 8,
+   "chapterTitle": "十字架的苦难",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "十字架的苦难"
+  },
+  "1015": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 33,
+   "chapterTitle": "审判",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "审判"
+  },
+  "1016": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 10,
+   "chapterTitle": "上流人的需要",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "上流人的需要"
+  },
+  "1017": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 11,
+   "chapterTitle": "下流人的需要",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "下流人的需要"
+  },
+  "1018": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 12,
+   "chapterTitle": "软弱人的需要",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "软弱人的需要"
+  },
+  "1019": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 13,
+   "chapterTitle": "饥饿人的需要",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "饥饿人的需要"
+  },
+  "1020": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 14,
+   "chapterTitle": "干渴人的需要",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "干渴人的需要"
+  },
+  "1021": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 15,
+   "chapterTitle": "犯罪人的需要",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "犯罪人的需要"
+  },
+  "1022": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 16,
+   "chapterTitle": "瞎眼人的需要",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "瞎眼人的需要"
+  },
+  "1023": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 17,
+   "chapterTitle": "死人的需要",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "死人的需要"
+  },
+  "1024": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 18,
+   "chapterTitle": "你需要重生",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "你需要重生"
+  },
+  "1025": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 19,
+   "chapterTitle": "永远不渴",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "永远不渴"
+  },
+  "1026": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 20,
+   "chapterTitle": "不要推辞",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "不要推辞"
+  },
+  "1028": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 23,
+   "chapterTitle": "神赐恩给谦卑的人",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "神赐恩给谦卑的人"
+  },
+  "1030": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 30,
+   "chapterTitle": "得救的证实",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "得救的证实"
+  },
+  "1031": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 31,
+   "chapterTitle": "救知乐",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "救知乐"
+  },
+  "1032": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 32,
+   "chapterTitle": "得救以后",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "得救以后"
+  },
+  "1035": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 15,
+   "chapter": 71,
+   "chapterTitle": "迷信科学万能的博士信神经过 (上)",
+   "evidence": "福音见证章名前缀匹配（多篇）",
+   "confidence": "medium",
+   "title": "迷信科学万能的博士信神经过"
+  },
+  "1036": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 15,
+   "chapter": 76,
+   "chapterTitle": "苦修得道的留德工程师信了耶稣 (上)",
+   "evidence": "福音见证章名前缀匹配（多篇）",
+   "confidence": "medium",
+   "title": "苦修得道的留德工程师信了耶稣"
+  },
+  "1037": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 15,
+   "chapter": 66,
+   "chapterTitle": "戎马倥偬中遇见了真神 (上)",
+   "evidence": "福音见证章名前缀匹配（多篇）",
+   "confidence": "medium",
+   "title": "戎马倥偬中遇见了真神"
+  },
+  "1038": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 15,
+   "chapter": 75,
+   "chapterTitle": "不要神的法官作了传道人",
+   "evidence": "福音见证章名匹配",
+   "confidence": "medium",
+   "title": "不要神的法官作了传道人"
+  },
+  "1042": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 15,
+   "chapter": 27,
+   "chapterTitle": "当你对人类有了爱",
+   "evidence": "标题篇名「当你对人类有了爱」在福音见证章节 idx 27",
+   "confidence": "high",
+   "title": "福音见证 第三集－当你对人类有了爱"
+  },
+  "1048": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 15,
+   "chapter": 15,
+   "chapterTitle": "瓦器里有宝贝",
+   "evidence": "标题篇名「瓦器里有宝贝」在福音见证章节 idx 15",
+   "confidence": "high",
+   "title": "福音见证 第四集－瓦器里有宝贝"
+  },
+  "1049": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 16,
+   "chapter": 22,
+   "chapterTitle": "与神和好",
+   "evidence": "福音讲台总集章名与单篇书名完全一致",
+   "confidence": "high",
+   "title": "与神和好"
+  },
+  "1050": {
+   "verdict": "merged_dup",
+   "series": "fuyintiandi",
+   "volume": 1,
+   "book": 15,
+   "chapter": 53,
+   "chapterTitle": "爱是永不败落",
+   "evidence": "标题篇名「爱是永不败落」在福音见证章节 idx 53",
+   "confidence": "high",
+   "title": "福音见证 第五集－爱是永不败落"
+  },
+  "7010": {
+   "verdict": "mapped",
+   "series": "periodicals",
+   "volume": 1,
+   "book": 34,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "B 补抓：ezoe 线上抓取后追加到系列卷末（索引稳定）",
+   "confidence": "high",
+   "title": "成全训练课程－神命定之路"
+  },
+  "5024": {
+   "verdict": "mapped",
+   "series": "bio",
+   "volume": 1,
+   "book": 2,
+   "chapter": null,
+   "chapterTitle": null,
+   "evidence": "今时代神圣启示的先见：bio 1:2「今时代神圣启示的先见 - 倪柝声」16 章精简版（清单 33 章完整版待补抓）；临时入口",
+   "confidence": "medium",
+   "title": "今时代神圣启示的先见一倪柝声"
+  }
+ },
+ "note": "书号映射核验结果（numbers 外的书报号 301 条 + 后续 A/B 补抓与 ni 同题映射），是 build-booknums.py 的输入"
+}

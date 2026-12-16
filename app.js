@@ -104,6 +104,8 @@ const state = {
   bookSearchNeedsNumbers: false, // 上次建索引时书号表没取到，下次检索补到号后重建
   bookSearchAttempts: 0,     // 构建尝试次数（离线时不无限重试：3 次后本会话放弃）
   bookNumbersTries: 0,       // 书号表尝试次数（同上）
+  bookCatalog: null,         // data/books/booknums.json（build-booknums.py 产物：统一书号目录 675 书号 → entries）
+  bookCatalogTries: 0,       // 统一书号目录尝试次数（同上）
   verseSearchIndex: null, // 经文全文（剥 {N}/[a] 标记后的小写正文）
   noteSearchIndex: null,  // 注解全文
   morningAllDone: false,  // 听抄各期已全部加载（首页检索用）
@@ -2559,6 +2561,25 @@ async function ensureBookNumbers() {
   return state.bookNumbers;
 }
 
+/* ---- 统一书号目录（build-booknums.py 产物；路线 A：书号→多源正文的检索映射）----
+   data/books/booknums.json = {version, books:[{num,title,cat,chapters,status,entries,note}]}
+   status: mapped=库内有书（entries 为主入口，同号多书多条）/ merged=已并入（entries 指向目标，
+   可带 chapter 精确落点）/ missing=库内无 / ambiguous=待核。纯数字检索词命中「任何号」都能
+   给出对应结果——即使该号的书挂在无号系列（如 sg 的包罗万有的基督 → 2039）。 */
+async function ensureBookCatalog() {
+  if (state.bookCatalog) return state.bookCatalog;
+  if (state.bookCatalogTries >= 2) return null;
+  state.bookCatalogTries++;
+  try { state.bookCatalog = await fetchJSON('data/books/booknums.json'); }
+  catch (e) { state.bookCatalog = null; }
+  return state.bookCatalog;
+}
+function bookCatalogOf(num) {
+  const cat = state.bookCatalog;
+  if (!cat || !cat.books) return null;
+  return cat.books.find(b => String(b.num) === String(num)) || null;
+}
+
 // 编号优先级：元数据 b.num（将来内容重导后自带）→ numbers.json（当前产物）
 function bookNumOf(series, volume, book) {
   const meta = seriesMeta(series);
@@ -2586,7 +2607,8 @@ async function ensureBookSearchIndex() {
       await Promise.all(list.map(s => prefetchSeriesMeta(s.id)));
       if (!list.some(s => seriesMeta(s.id))) { state.bookSearchFailed = true; return null; }
       await ensureBookNumbers();
-      state.bookSearchNeedsNumbers = !state.bookNumbers && state.bookNumbersTries < 2;
+      await ensureBookCatalog();
+      state.bookSearchNeedsNumbers = (!state.bookNumbers && state.bookNumbersTries < 2) || (!state.bookCatalog && state.bookCatalogTries < 2);
       buildBookSearchIndex();
     } catch (e) {
       state.bookSearchFailed = true;
@@ -2643,11 +2665,95 @@ function bookEntryScore(e, terms) {
   return score;
 }
 
+// 书号目录命中的条目：把统一书号目录（booknums.json）的一条 → 检索结果 item。
+// mapped：entries 全是主入口（同号多书折叠成一条结果，label 带「N 部」提示，go 进第一个）；
+// merged：已并入（有 chapter 落点就跳该章，否则提示无法直达，不跳母书开头）；
+// missing/ambiguous：只给状态提示（无正文入口，不伪造定位）。
+function bookCatalogItem(c, terms) {
+  const cn = `#${c.num} ${c.title}`;
+  if (c.status === 'mapped' && c.entries && c.entries.length) {
+    const ents = c.entries;
+    const first = ents[0];
+    const bkName = (e) => {
+      const meta = seriesMeta(e.series);
+      const bk = meta && meta.volumes && meta.volumes[e.volume - 1] && meta.volumes[e.volume - 1].books[e.book];
+      return (bk && bk.title) || '';
+    };
+    const multi = ents.length > 1 ? ` · ${ents.length} 部` : '';
+    const firstTitle = ents.length > 1 ? `（进入第 1 部：${bkName(first)}）` : '';
+    return {
+      key: `bn:${c.num}`, loc: `书号目录${multi}`, label: `${cn}${multi}${firstTitle}`,
+      go: () => {
+        if (ents.length === 1) openBookChapter(first.volume, first.book, first.chapter || 0, first.series);
+        else openBookChapter(first.volume, first.book, 0, first.series);
+      },
+    };
+  }
+  if (c.status === 'merged' && c.entries && c.entries.length) {
+    const t = c.entries[0];
+    return {
+      key: `bn:${c.num}`, loc: '书号目录 · 已并入', label: `${cn}（已并入）`,
+      go: () => {
+        if (t.chapter != null) openBookChapter(t.volume, t.book, t.chapter, t.series);
+        else if (typeof showToast === 'function') {
+          const meta = seriesMeta(t.series);
+          const bk = meta && meta.volumes && meta.volumes[t.volume - 1] && meta.volumes[t.volume - 1].books[t.book];
+          const name = (bk && bk.title) || '相关书报';
+          showToast(`《${c.title}》已并入《${name}》，无单章落点`);
+          if (meta) openBookChapter(t.volume, t.book, 0, t.series);
+        }
+      },
+    };
+  }
+  if (c.status === 'ambiguous') {
+    return {
+      key: `bn:${c.num}`, loc: '书号目录 · 待核', label: `${cn}（待核 — 多候选，未定主版本）`,
+      go: () => { if (typeof showToast === 'function') showToast('该书号多候选待核，暂不自动定位'); },
+    };
+  }
+  return {
+    key: `bn:${c.num}`, loc: '书号目录 · 未收录', label: `${cn}（库内暂无此书）`,
+    go: () => { if (typeof showToast === 'function') showToast('该书号库内暂无正文'); },
+  };
+}
+
+// 书号目录条目的可检索文字（entries 对应的库内书名/系列名/辑名）——多词查询 AND 用
+function catalogEntryHay(c) {
+  let s = String(c.cat || '');
+  ((c.entries) || []).forEach((e) => {
+    const meta = seriesMeta(e.series);
+    const vol = meta && meta.volumes && meta.volumes[e.volume - 1];
+    const bk = vol && vol.books && vol.books[e.book];
+    if (bk) s += ' ' + String(bk.title || '');
+    if (vol) s += ' ' + String(vol.title || '');
+    if (meta && meta.name) s += ' ' + meta.name;
+  });
+  return s.toLowerCase();
+}
+
 function searchBookTitles(q, limit) {
   const terms = searchTerms(q);
   const out = { items: [], total: 0 };
   if (!terms.length) return out;
   const hits = [];
+  // 统一书号目录命中（放最前）：数字词精确等于书号即命中（无论该书挂在哪个系列）；
+  // 多词遵循 AND：数字词匹配书号，其余词匹配目录 title 与 entries 的库内书名/系列名。
+  const cat = state.bookCatalog;
+  if (cat && cat.books) {
+    cat.books.forEach((c) => {
+      const titleHay = String(c.title || '').toLowerCase() + ' ' + catalogEntryHay(c);
+      let ok = true, numHit = false;
+      for (const t of terms) {
+        if (/^\d+$/.test(t)) {
+          if (String(c.num) === t) { numHit = true; continue; }
+          // 数字词也要能在 title/entry 里作为文字命中才算（「365」这类书名数字）
+          if (!titleHay.includes(t)) { ok = false; break; }
+        } else if (!titleHay.includes(t)) { ok = false; break; }
+      }
+      if (!ok) return;
+      if (numHit || terms.length > 1) hits.push({ catalog: c, sc: numHit ? 100 : 60 });
+    });
+  }
   (state.bookSearchIndex || []).forEach((e) => {
     const sc = bookEntryScore(e, terms);
     if (sc < 0) return;
@@ -2655,13 +2761,19 @@ function searchBookTitles(q, limit) {
     hits.push({ e, sc });
   });
   hits.sort((a, b) => b.sc - a.sc);   // 稳定排序：同分保持目录顺序（系列/辑/书/章）
-  out.items = hits.slice(0, limit || SR_CAP).map(({ e }) => ({
-    key: `bk:${e.s}:${e.v}:${e.b}:${e.c}`,
-    loc: `${e.sn} · ${e.vt}`,
-    label: `${e.num ? '#' + e.num + ' ' : ''}${e.bt} · 第${e.c + 1}章 ${e.ct}`,
-    s: e.s, v: e.v, b: e.b, c: e.c,
-    go: () => openBookChapter(e.v, e.b, e.c, e.s),
-  }));
+  out.total += hits.filter(h => h.catalog).length;   // 书号目录命中计入真实总数
+  const cap = limit || SR_CAP;
+  out.items = hits.slice(0, cap).map((h) => {
+    if (h.catalog) return bookCatalogItem(h.catalog, terms);
+    const e = h.e;
+    return {
+      key: `bk:${e.s}:${e.v}:${e.b}:${e.c}`,
+      loc: `${e.sn} · ${e.vt}`,
+      label: `${e.num ? '#' + e.num + ' ' : ''}${e.bt} · 第${e.c + 1}章 ${e.ct}`,
+      s: e.s, v: e.v, b: e.b, c: e.c,
+      go: () => openBookChapter(e.v, e.b, e.c, e.s),
+    };
+  });
   return out;
 }
 
@@ -6816,6 +6928,7 @@ function renderDrawerHistory() {
 
 // 模块级搜索（自三模块左栏迁入）：结果层覆盖抽屉；seq 竞态守卫防慢请求回写
 let _dwSearchSeq = 0;
+let _dwBookHits = [];   // 抽屉书报搜索结果原文（含 go()，供书号目录命中项跳转）
 async function renderDrawerSearch(mod) {
   const res = $('dwSearchResults');
   const q = (dwState.query || '').trim();
@@ -6844,9 +6957,13 @@ async function renderDrawerSearch(mod) {
     if (my !== _dwSearchSeq) return;
     const r = searchBookTitles(q, 50);
     total = r.total;
-    items = r.items.map(x => ({
+    // 书号目录命中项没有 s/v/b/c，只有 go()（与首页同一套 bookCatalogItem）——
+    // 存进 _dwBookHits 按索引调用它的 go()，否则点 2039/1004/missing 会变成 openBookChapter(NaN,…)。
+    _dwBookHits = r.items;
+    items = r.items.map((x, i) => ({
       label: x.label, loc: x.loc,
-      attrs: `data-sr="books" data-s="${escapeHtml(x.s)}" data-v="${x.v}" data-b="${x.b}" data-c="${x.c}"`,
+      attrs: x.go ? `data-sr="books-cat" data-i="${i}"`
+        : `data-sr="books" data-s="${escapeHtml(x.s)}" data-v="${x.v}" data-b="${x.b}" data-c="${x.c}"`,
     }));
   } else if (mod === 'morning') {
     const trainings = (state.morningIndex && state.morningIndex.trainings) || [];
@@ -6898,6 +7015,10 @@ async function jumpDrawerSearchResult(it) {
   closeNavDrawer();
   enterWork();
   if (kind === 'lr') await openLrArticle(+it.dataset.bk, { id: +it.dataset.id });
+  else if (kind === 'books-cat') {
+    const hit = _dwBookHits[+it.dataset.i];
+    if (hit && hit.go) hit.go();
+  }
   else if (kind === 'books') await openBookChapter(+it.dataset.v, +it.dataset.b, +it.dataset.c, it.dataset.s);
   else if (kind === 'morning') await openMorningArticle(it.dataset.p, +it.dataset.n);
   else if (kind === 'audio') await openAudioLecture(it.dataset.ac, +it.dataset.n);

@@ -121,6 +121,9 @@ jobs:
           # 书号表（源侧真实编号，检索用；不是系列元数据，必须单独列）
           $CURL "$BASE/books/numbers.json" -o "www/data/books/numbers.json"
           check_json "www/data/books/numbers.json"
+          # 统一书号目录（build-booknums.py 产物：675 书号 → 库内入口/已并入/未收录）
+          $CURL "$BASE/books/booknums.json" -o "www/data/books/booknums.json"
+          check_json "www/data/books/booknums.json"
           for sid in $(python3 -c "import json; print(' '.join(s['id'] for s in json.load(open('www/data/books/index.json'))['series']))"); do
             $CURL "$BASE/books/$sid.json" -o "www/data/books/$sid.json"
             check_json "www/data/books/$sid.json"
