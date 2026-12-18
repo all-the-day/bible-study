@@ -176,11 +176,11 @@
     </div>
   </div>
   <div id="overlay" class="overlay" hidden></div>
-  <div id="popup" class="popup" hidden>
+  <div id="popup" class="popup" role="dialog" aria-modal="true" aria-label="弹窗" aria-labelledby="popupTitle" tabindex="-1" hidden>
     <div class="popup-header">
-      <button id="popupBack" class="icon-btn back-btn" hidden>←</button>
+      <button id="popupBack" class="icon-btn back-btn" aria-label="返回上一层" hidden>←</button>
       <span id="popupTitle"></span>
-      <button id="popupClose" class="icon-btn">×</button>
+      <button id="popupClose" class="icon-btn" aria-label="关闭弹窗">×</button>
     </div>
     <div class="popup-body" id="popupBody"></div>
   </div>

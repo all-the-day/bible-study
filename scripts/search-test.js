@@ -160,6 +160,30 @@ async function main() {
     }));
     check('6. 真实书数与查看全部', !!g6 && g6.count > 5 && g6.more && popup6.rows > 5 && /本/.test(popup6.title),
       g6 ? `总数:${g6.count} 弹窗:${popup6.title} 行:${popup6.rows}` : '无书报组');
+    // 6a. “查看全部”结果跳转后必须清理首页搜索态；一次返回直接回到首页历史项。
+    await page.evaluate(() => {
+      const item = document.querySelector('#popupBody .sr-book-card[data-k]');
+      if (item) item.click();
+    });
+    await new Promise((r) => setTimeout(r, 2200));
+    const r6a = await page.evaluate(() => ({
+      screen: state.screen,
+      mod: state.activeModule,
+      searchOpen: document.body.classList.contains('home-search-open'),
+      searchFlag: _homeSearchOpen,
+      value: document.querySelector('#homeSearch').value,
+      results: document.querySelector('#homeSearchResults').textContent,
+      hash: location.hash,
+    }));
+    check('6a. 查看全部跳转清理搜索态', r6a.screen === 'work' && r6a.mod === 'books'
+      && !r6a.searchOpen && !r6a.searchFlag && !r6a.value && !r6a.results,
+      `${r6a.mod} ${r6a.hash} searchOpen=${r6a.searchOpen}`);
+    await page.evaluate(() => history.back());
+    await new Promise((r) => setTimeout(r, 1200));
+    const r6b = await page.evaluate(() => ({ screen: state.screen, hash: location.hash, searchOpen: _homeSearchOpen }));
+    check('6b. 查看全部跳转后一次返回回首页', r6b.screen === 'home' && !r6b.hash && !r6b.searchOpen,
+      `${r6b.screen} ${r6b.hash}`);
+    await typeSearch('基督');
     await page.evaluate(() => { if (typeof closePopupAll === 'function') closePopupAll(); });
 
     // 7. 命中高亮：结果行含 <mark class="sr-hit">
@@ -190,7 +214,10 @@ async function main() {
       el.value = '两种的认识';
       el.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await new Promise((r) => setTimeout(r, 1800));
+    await page.waitForFunction(() => {
+      const head = document.querySelector('#dwSearchResults .dw-sr-head')?.textContent || '';
+      return head && !head.includes('搜索中');
+    }, { timeout: 15000 });
     const r9 = await page.evaluate(() => ({
       head: document.querySelector('#dwSearchResults .dw-sr-head')?.textContent || '',
       items: [...document.querySelectorAll('#dwSearchResults .dw-item[data-sr="books"],#dwSearchResults .dw-item[data-sr="books-cat"]')].map(x => x.textContent),
@@ -204,7 +231,10 @@ async function main() {
       el.value = '基督';
       el.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await new Promise((r) => setTimeout(r, 2000));
+    await page.waitForFunction(() => {
+      const head = document.querySelector('#dwSearchResults .dw-sr-head')?.textContent || '';
+      return head && !head.includes('搜索中');
+    }, { timeout: 15000 });
     const r9b = await page.evaluate(() => document.querySelector('#dwSearchResults .dw-sr-head')?.textContent || '');
     const m9b = r9b.match(/共 (\d+) 本结果，显示前 (\d+) 本/);
     check('9b. 抽屉真实计数', !!m9b && +m9b[1] > +m9b[2], r9b.slice(0, 40));

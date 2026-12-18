@@ -199,6 +199,30 @@ async function main() {
   await waitRouteIdle();
   const r15b = await page.evaluate(() => ({ mod: state.activeModule, hash: location.hash }));
   console.log('15b. 返回键 → history.back 回上一级:', (r15b.mod === 'bible' && r15b.hash === '#/bible/1/1') ? '✓' : '✗', `| mod: ${r15b.mod}`);
+  // 15b2 搜索“查看全部”跳转后的第一次返回不能先吞掉残留搜索态
+  await page.evaluate(() => {
+    showHome();
+    history.replaceState(null, '', location.pathname + location.search);
+    _routeLastContainer = 'home';
+    const input = document.querySelector('#homeSearch');
+    input.value = '基督';
+    openHomeSearch(false);
+  });
+  await page.evaluate(() => runHomeSearch('基督'));
+  await page.waitForFunction(() => state.screen === 'home' && _homeSearchOpen
+    && document.querySelector('#homeSearchResults .sr-group[data-g="books"]'), { timeout: 20000 });
+  // 搜索态本身不应污染该测试的历史基线，保持首页根 URL 再点击“查看全部”。
+  await page.evaluate(() => history.replaceState(null, '', location.pathname + location.search));
+  await page.waitForSelector('#homeSearchResults .sr-group[data-g="books"] .sr-book-card[data-k]', { timeout: 15000 });
+  await page.evaluate(() => document.querySelector('#homeSearchResults .sr-group[data-g="books"] [data-more]')?.click());
+  await page.waitForSelector('#popupBody .sr-book-card[data-k]', { timeout: 15000 });
+  await page.evaluate(() => document.querySelector('#popupBody .sr-book-card[data-k]')?.click());
+  await page.waitForFunction(() => state.screen === 'work' && state.activeModule === 'books' && !document.body.classList.contains('home-search-open'), { timeout: 20000 });
+  await page.evaluate(() => window.__backCb({ canGoBack: true }));
+  const r15b2 = await page.waitForFunction(() => state.screen === 'home' && !location.hash, { timeout: 20000 })
+    .then(() => page.evaluate(() => ({ screen: state.screen, hash: location.hash, search: _homeSearchOpen })))
+    .catch(() => page.evaluate(() => ({ screen: state.screen, hash: location.hash, search: _homeSearchOpen })));
+  console.log('15b2. 搜索结果后一次返回回首页:', (r15b2.screen === 'home' && !r15b2.hash && !r15b2.search) ? '✓' : '✗', JSON.stringify(r15b2));
   // 15c 无历史可退 → exitApp
   await page.evaluate(() => window.__backCb({ canGoBack: false }));
   const r15c = await page.evaluate(() => window.__exited);

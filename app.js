@@ -742,7 +742,16 @@ function openSettingsModal() {
       </div>
       <div class="settings-footer" id="setAbout">读经 v${_manifestVersion !== null ? _manifestVersion : '…'}</div>
     </div>
-  `);
+  `, { returnFocus: $('settingsBtn'), firstFocus: '.settings-row[role="button"]' });
+  // 设置行是自定义交互控件：补齐键盘可达与按钮语义，事件仍由 document 委托统一处理。
+  $('popupBody').querySelectorAll('.settings-row').forEach((row) => {
+    if (row.id === 'setSyncStatus') return;   // 纯状态展示，不伪装成可操作控件
+    row.setAttribute('role', 'button');
+    row.tabIndex = 0;
+  });
+  const marksRow = $('setHideMarks');
+  if (marksRow) marksRow.setAttribute('aria-pressed', String(state.hideMarks));
+  focusPopupFirst('.settings-row[role="button"]');
   // 行点击走 document 委托（onSettingsRow），弹窗栈返回恢复 innerHTML 后监听不丢失
   updateSyncStatus();   // 填充「同步状态」行（Sync.onStatus 已绑定实时更新）
   loadAppVersion().then(v => {
@@ -762,6 +771,7 @@ function onSettingsRow(e) {
     state.hideMarks = !state.hideMarks;
     applyHideMarks();
     save(LS_HIDE_MARKS, state.hideMarks);
+    row.setAttribute('aria-pressed', String(state.hideMarks));
     const sw = row.querySelector('.switch');
     if (sw) sw.classList.toggle('on', state.hideMarks);
   } else if (id === 'setViewMode') {
@@ -1525,6 +1535,8 @@ let _routeBusy = false;          // onUrlChange 重入守卫（parse 是异步�
 let _routeRerun = false;         // busy 期间又来的 URL 变化，完成后补跑一次
 let _routePending = false;       // 微任务合并：一次事务内多次导航只写一次 URL
 let _routeLastContainer = null;  // 上次写入 URL 的容器（决定 push/replace）
+let _popupReturnFocus = null;     // 通用弹窗关闭后恢复焦点的触发元素
+let _popupReturnFocusId = '';      // 触发元素 ID，弹窗重绘后仍可恢复
 
 // 容器 = 屏幕/模块 + 一级定位（读经按卷、生命读经按卷、书报按系列·辑·书、听抄按期）
 function routeContainer() {
@@ -1784,6 +1796,17 @@ function closeHomeSearch(reset = true, keepRoute = false) {
   if (input && document.activeElement === input) input.blur();
   if (wasOpen && !keepRoute) syncRoute();
 }
+
+// 搜索结果是从首页临时打开的状态。跳到结果前把当前搜索路由原地替换成首页，
+// 这样目标页的第一次 Android 返回就回到首页，不会先回到已经离开的搜索浮层。
+function closeHomeSearchForNavigation() {
+  closeHomeSearch(true, true);
+  if (location.hash.startsWith('#/search')) {
+    history.replaceState(null, '', location.pathname + location.search);
+    _routeLastContainer = 'home';
+  }
+}
+
 function handleNativeBack(info) {
   if (!$('popup').hidden) { closePopup(); return; }                      // 设置/注脚/人物/确认框…（弹窗栈逐层）
   if (_homeSearchOpen) { closeHomeSearch(); return; }
@@ -2560,7 +2583,7 @@ function bindHomeEvents() {
     _homeSearchSeq++;   // 作废在途补渲染，防止跳走后结果层又弹回
     results.innerHTML = '';
     _homeSearchLast = [];
-    closeHomeSearch(false);
+    closeHomeSearchForNavigation();
     hit.go();
   });
 }
@@ -3247,10 +3270,20 @@ function openSearchResultsAll(kind, q) {
     `<div class="sr-all">${rows}</div>` +
     (r.total > r.items.length ? `<div class="sr-all-foot">仅显示前 ${r.items.length} ${unit}，可细化关键词</div>` : ''));
   $('popupBody').querySelectorAll('.home-sr-item[data-k]').forEach((el) => {
-    el.addEventListener('click', () => {
+    el.setAttribute('role', 'button');
+    el.tabIndex = 0;
+    const go = () => {
       const hit = allHits.find(x => x.key === el.dataset.k);
       closePopupAll();
-      if (hit) hit.go();
+      if (!hit) return;
+      closeHomeSearchForNavigation();
+      hit.go();
+    };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+      e.preventDefault();
+      go();
     });
   });
 }
@@ -7625,6 +7658,29 @@ function bindEvents() {  // 首页：合集块点击 + 顶部搜索 + ⌂ 回首
   $('popupBack').addEventListener('click', closePopup);
   $('popupClose').addEventListener('click', closePopup);
   $('overlay').addEventListener('click', closePopupAll);
+  $('popup').addEventListener('keydown', (e) => {
+    const popup = $('popup');
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closePopup();
+      return;
+    }
+    const row = e.target.closest && e.target.closest('.settings-row[role="button"]');
+    if (row && (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) {
+      e.preventDefault();
+      row.click();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const items = popupFocusable();
+    if (!items.length) { e.preventDefault(); popup.focus(); return; }
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault(); first.focus();
+    }
+  });
   // 注脚/串珠点击（事件委托）
   document.addEventListener('click', onContentClick);
   // 路由：浏览器/系统前进后退、手动改 hash（我们自己的写入走 pushState/replaceState，不触发这两个事件）
@@ -8517,20 +8573,54 @@ async function submitFeedback() {
 
 /* ============ 弹窗 ============ */
 const popupStack = [];
+let _popupFocusToken = 0;
+
+function popupFocusable() {
+  const popup = $('popup');
+  if (!popup || popup.hidden) return [];
+  return [...popup.querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.disabled && !el.hidden && el.getClientRects().length);
+}
+
+function focusPopupFirst(preferredSelector) {
+  const popup = $('popup');
+  if (!popup || popup.hidden) return;
+  const preferred = preferredSelector ? popup.querySelector(preferredSelector) : null;
+  const target = preferred || popupFocusable()[0] || popup;
+  const token = ++_popupFocusToken;
+  requestAnimationFrame(() => {
+    if (token === _popupFocusToken && !popup.hidden && document.activeElement !== target) target.focus();
+  });
+}
+
+function restorePopupFocus(el, id) {
+  const target = el && el.isConnected ? el : (id ? $(id) : null);
+  if (!target || target.hidden || (target.getClientRects && !target.getClientRects().length)) return;
+  ++_popupFocusToken;
+  try { target.focus(); } catch (e) {}
+}
 
 function openPopup(title, bodyHtml, opts) {
   const wasOpen = !$('popup').hidden;   // 已在栈内切换时不再重复加锁（否则 closePopup 的返回分支不减计数 → scroll-locked 泄漏）
   if (wasOpen && !(opts && opts.replace)) {
-    popupStack.push({ title: $('popupTitle').textContent, body: $('popupBody').innerHTML });
+    popupStack.push({
+      title: $('popupTitle').textContent,
+      body: $('popupBody').innerHTML,
+      focus: document.activeElement,
+    });
   } else if (!wasOpen) {
     popupStack.length = 0;
+    _popupReturnFocus = (opts && opts.returnFocus) || document.activeElement;
+    _popupReturnFocusId = _popupReturnFocus && _popupReturnFocus.id || '';
   }
   $('popupTitle').textContent = title;
+  $('popup').setAttribute('aria-label', title);
   $('popupBody').innerHTML = bodyHtml;
   $('popup').hidden = false;
   $('overlay').hidden = false;
   $('popupBack').hidden = popupStack.length === 0;
   if (!wasOpen) lockScroll(true);
+  focusPopupFirst(opts && opts.firstFocus);
 }
 
 // 返回上一层（栈空则完全关闭）
@@ -8538,8 +8628,11 @@ function closePopup() {
   if (popupStack.length) {
     const prev = popupStack.pop();
     $('popupTitle').textContent = prev.title;
+    $('popup').setAttribute('aria-label', prev.title);
     $('popupBody').innerHTML = prev.body;
     $('popupBack').hidden = popupStack.length === 0;
+    restorePopupFocus(prev.focus);
+    focusPopupFirst();
     return;
   }
   closePopupAll();
@@ -8548,11 +8641,17 @@ function closePopup() {
 // 完全关闭
 function closePopupAll() {
   const wasOpen = !$('popup').hidden;
+  ++_popupFocusToken;
   popupStack.length = 0;
   $('popup').hidden = true;
   $('overlay').hidden = true;
   $('popupBack').hidden = true;
   if (wasOpen) lockScroll(false);   // 仅实际关闭时解锁（已关闭时重复调用不减计数）
+  const focus = _popupReturnFocus;
+  const focusId = _popupReturnFocusId;
+  _popupReturnFocus = null;
+  _popupReturnFocusId = '';
+  restorePopupFocus(focus, focusId);
 }
 
 function showFootnotePopup(n, key) {

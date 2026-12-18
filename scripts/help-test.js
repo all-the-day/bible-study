@@ -35,6 +35,43 @@ async function main() {
   await page.evaluate(() => { enterWork(); });
 
   // 1. 入口：设置弹窗「其他」组，使用帮助在检查更新上方
+  await page.click('#settingsBtn');
+  await page.waitForFunction(() => !document.querySelector('#popup').hidden, { timeout: 5000 });
+  const a11y = await page.evaluate(() => ({
+    role: document.querySelector('#popup').getAttribute('role'),
+    modal: document.querySelector('#popup').getAttribute('aria-modal'),
+    label: document.querySelector('#popup').getAttribute('aria-label'),
+    focused: document.activeElement && document.activeElement.id,
+    rows: [...document.querySelectorAll('#popup .settings-row[role="button"]')].map(x => x.id),
+  }));
+  if (a11y.role !== 'dialog' || a11y.modal !== 'true' || a11y.label !== '设置'
+      || a11y.focused !== 'setSync' || a11y.rows.length < 7) {
+    fail(`1a. 设置弹窗语义/焦点/可操作行不完整: ${JSON.stringify(a11y)}`);
+  } else ok('1a. 设置弹窗 dialog 语义、焦点进入和设置行可达');
+  await page.keyboard.press('Tab');
+  const tab1 = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  await page.keyboard.press('Tab');
+  const tab2 = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  await page.focus('#setFeedback');
+  await page.keyboard.press('Tab');
+  const tabLast = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  await page.keyboard.press('Tab');
+  const tabWrap = await page.evaluate(() => document.activeElement && document.activeElement.id);
+  if (tab1 !== 'setHideMarks' || tab2 !== 'setViewMode' || tabLast !== 'popupClose' || tabWrap !== 'setSync') {
+    fail(`1b. 设置弹窗 Tab 顺序/圈闭异常: ${tab1} → ${tab2} → 末项:${tabLast} → ${tabWrap}`);
+  } else ok('1b. 设置弹窗 Tab 可达且焦点圈闭');
+  await page.focus('#setHideMarks');
+  const beforeMarks = await page.evaluate(() => state.hideMarks);
+  await page.keyboard.press('Enter');
+  const enterMarks = await page.evaluate(() => state.hideMarks);
+  await page.keyboard.press('Space');
+  const spaceMarks = await page.evaluate(() => state.hideMarks);
+  if (enterMarks === beforeMarks || spaceMarks !== beforeMarks) fail(`1c. Enter/Space 设置行操作异常: ${beforeMarks} → ${enterMarks} → ${spaceMarks}`);
+  else ok('1c. 设置行支持 Enter/Space');
+  await page.keyboard.press('Escape');
+  const returnedFocus = await page.evaluate(() => ({ hidden: document.querySelector('#popup').hidden, id: document.activeElement && document.activeElement.id }));
+  if (!returnedFocus.hidden || returnedFocus.id !== 'settingsBtn') fail(`1d. 关闭后焦点未回设置按钮: ${JSON.stringify(returnedFocus)}`);
+  else ok('1d. 关闭后焦点回到设置按钮');
   await page.evaluate(() => openSettingsModal());
   const entry = await page.evaluate(() => {
     const help = document.querySelector('#setHelp');
