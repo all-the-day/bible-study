@@ -128,9 +128,12 @@
        显示由 body.home 类控制（body:not(.home) #homeView 隐藏） -->
   <div id="homeView" class="home-view">
     <div class="home-wrap">
-      <div class="home-search">
-        <input id="homeSearch" placeholder="搜索经文 / 书卷（如 创24）/ 书报篇目 / 书号 / 笔记…" autocomplete="off">
-        <div id="homeSearchResults"></div>
+      <div class="home-search-slot" id="homeSearchSlot">
+        <div class="home-search" id="homeSearchBox">
+          <input id="homeSearch" placeholder="搜索经文 / 书卷（如 创24）/ 书报篇目 / 书号 / 笔记…" autocomplete="off">
+          <button id="homeSearchClose" class="home-search-close" type="button" aria-label="关闭搜索" hidden>关闭</button>
+          <div id="homeSearchResults"></div>
+        </div>
       </div>
       <div class="home-grid" id="homeGrid"></div>
       <!-- 首页「最近阅读」：最近 5 条阅读历史（反馈 #16），无历史时整块不渲染 -->

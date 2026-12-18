@@ -1291,6 +1291,7 @@ function showHome() {
   document.body.classList.add('home');
   document.body.classList.remove('mobile-study', 'topic');   // 专题是第三种屏幕，回首页一并退出
   closeBookHub();
+  closeHomeSearch(false, true);
   // 清除模块残留类：body-mod-* 会隐藏顶栏按钮（如 #feedbackBtn），不清会导致回首页后顶栏与首次进入不一致
   [...document.body.classList].filter(c => c.startsWith('body-mod-')).forEach(c => document.body.classList.remove(c));
   closePopupAll();
@@ -1527,7 +1528,7 @@ let _routeLastContainer = null;  // 上次写入 URL 的容器（决定 push/rep
 
 // 容器 = 屏幕/模块 + 一级定位（读经按卷、生命读经按卷、书报按系列·辑·书、听抄按期）
 function routeContainer() {
-  if (state.screen === 'home') return 'home';
+  if (state.screen === 'home') return _homeSearchOpen ? 'home:search' : 'home';
   if (state.screen === 'bookhub') return 'hub';
   if (state.screen === 'topic') return `topic:${state.topicId}`;   // 专题：按专题分容器（换屏/换卷 = replace）
   const m = state.activeModule;
@@ -1542,7 +1543,11 @@ function routeContainer() {
 
 // 当前状态 → 路由串（'' = 首页；null = 状态未就绪，调用方跳过写入）
 function formatRoute() {
-  if (state.screen === 'home') return '';
+  if (state.screen === 'home') {
+    if (!_homeSearchOpen) return '';
+    const q = $('homeSearch') ? $('homeSearch').value.trim() : '';
+    return q ? `#/search/${encodeURIComponent(q)}` : '#/search';
+  }
   if (state.screen === 'bookhub') return '#/hub';
   if (state.screen === 'topic') return `#/topic/${state.topicId}`;
   const m = state.activeModule;
@@ -1587,6 +1592,7 @@ async function parseRoute() {
   const parts = h.split('/').filter(Boolean);
   const seg = parts[0];
   if (seg === 'hub') return { kind: 'hub' };
+  if (seg === 'search') return { kind: 'search', query: parts.slice(1).join('/') };
   if (seg === 'notes') return { kind: 'notes' };
   if (seg === 'topic') {
     const id = parts[1];
@@ -1654,6 +1660,16 @@ async function applyRoute(r) {
   _routeApplying = true;
   try {
     if (r.kind === 'home') { showHome(); return; }
+    if (r.kind === 'search') {
+      showHome();
+      const input = $('homeSearch');
+      if (input) {
+        input.value = r.query || '';
+        openHomeSearch(false);
+        if (input.value.trim()) runHomeSearch(input.value.trim());
+      }
+      return;
+    }
     if (r.kind === 'hub') { openBookHub(); return; }
     if (r.kind === 'notes') { await enterModule('notes'); return; }
     if (r.kind === 'topic') { await openTopic(r.id); return; }
@@ -1726,8 +1742,6 @@ async function initRoute() {
     if (want !== null && (location.hash || '') !== want) {
       history.replaceState(null, '', want || (location.pathname + location.search));
     }
-  } else if (location.hash) {
-    history.replaceState(null, '', location.pathname + location.search);
   }
   _routeLastContainer = routeContainer();
   _routeReady = true;
@@ -1736,8 +1750,43 @@ async function initRoute() {
 /* Android 返回键（APK）：先逐层关浮层，再走 history 后退，首页/无历史才退出 app。
    注册 backButton 监听会禁用 @capacitor/app 的原生默认行为（见 AGENTS.md「路由」节），
    故 canGoBack 判定与 history.back 都在这里显式实现。 */
+// 首页搜索态：输入框与结果固定在首页之上，打开/关闭期间底层首页保持原位。
+let _homeSearchOpen = false;
+let _homeSearchRouteSyncing = false;
+function openHomeSearch(sync = true) {
+  if (!document.body.classList.contains('home')) return;
+  if (!_homeSearchOpen) {
+    _homeSearchOpen = true;
+    document.body.classList.add('home-search-open');
+    const close = $('homeSearchClose');
+    if (close) close.hidden = false;
+  }
+  const input = $('homeSearch');
+  if (input && document.activeElement !== input) input.focus();
+  if (sync) syncRoute();
+}
+function closeHomeSearch(reset = true, keepRoute = false) {
+  if (!_homeSearchOpen && !document.body.classList.contains('home-search-open')) return;
+  const wasOpen = _homeSearchOpen;
+  _homeSearchOpen = false;
+  document.body.classList.remove('home-search-open');
+  const close = $('homeSearchClose');
+  if (close) close.hidden = true;
+  if (reset) {
+    const input = $('homeSearch');
+    if (input) input.value = '';
+    const results = $('homeSearchResults');
+    if (results) results.innerHTML = '';
+    _homeSearchLast = [];
+    _homeSearchSeq++;
+  }
+  const input = $('homeSearch');
+  if (input && document.activeElement === input) input.blur();
+  if (wasOpen && !keepRoute) syncRoute();
+}
 function handleNativeBack(info) {
   if (!$('popup').hidden) { closePopup(); return; }                      // 设置/注脚/人物/确认框…（弹窗栈逐层）
+  if (_homeSearchOpen) { closeHomeSearch(); return; }
   if (!$('floatTool').hidden || !$('markTool').hidden) { hideFloatTool(); hideMarkTool(); return; }   // 划词浮动工具栏（瞬态浮层）
   if (!$('typoModal').hidden) { closeTypoModal(); return; }
   if (!$('updateModal').hidden) { closeUpdateModal(); return; }
@@ -2469,18 +2518,33 @@ function bindHomeEvents() {
   $('homeBtn').addEventListener('click', showHome);
   const input = $('homeSearch');
   const results = $('homeSearchResults');
+  const searchBox = $('homeSearchBox');
   let timer = null;
   input.addEventListener('input', () => {
     clearTimeout(timer);
     const q = input.value.trim();
+    if (_homeSearchOpen) syncRoute();
     timer = setTimeout(() => {
       if (q) runHomeSearch(q);
       else { results.innerHTML = ''; _homeSearchLast = []; }
     }, 150);
   });
   // 焦点即意图：提前拉全部系列元数据（632KB，br 约 200KB），输入时结果才跟得上
-  input.addEventListener('focus', () => { ensureBookSearchIndex().catch(() => null); });
+  input.addEventListener('focus', () => { openHomeSearch(); ensureBookSearchIndex().catch(() => null); });
+  input.addEventListener('click', openHomeSearch);
+  const closeBtn = $('homeSearchClose');
+  if (closeBtn) closeBtn.addEventListener('click', () => closeHomeSearch());
+  // 点击遮罩关闭搜索态；点击搜索浮层内部保持输入焦点与结果。
+  $('homeView').addEventListener('click', (e) => {
+    if (!_homeSearchOpen) return;
+    if (e.target === $('homeView') || !searchBox.contains(e.target)) closeHomeSearch();
+  });
   input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeHomeSearch();
+      return;
+    }
     if (e.key === 'Enter') {
       const first = results.querySelector('.home-sr-item[data-k]');
       if (first) first.click();
@@ -2496,6 +2560,7 @@ function bindHomeEvents() {
     _homeSearchSeq++;   // 作废在途补渲染，防止跳走后结果层又弹回
     results.innerHTML = '';
     _homeSearchLast = [];
+    closeHomeSearch(false);
     hit.go();
   });
 }

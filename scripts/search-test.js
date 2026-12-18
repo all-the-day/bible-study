@@ -59,6 +59,29 @@ async function main() {
       && g1.items.some(t => t.includes('十二篮')) && g1.items.some(t => t.includes('其他')),
       g1 ? `首条:${(g1.items[0] || '').slice(0, 34)} 总数:${g1.count}` : '无书报组');
 
+    // 搜索态浮层：结果不能撑开首页流，底层合集块保持原位；关闭后恢复首页。
+    await page.click('#homeSearch');
+    await page.type('#homeSearch', '10');
+    await new Promise((r) => setTimeout(r, 500));
+    const overlay = await page.evaluate(() => ({
+      open: document.body.classList.contains('home-search-open'),
+      position: getComputedStyle(document.querySelector('#homeSearchBox')).position,
+      gridTop: document.querySelector('#homeGrid').getBoundingClientRect().top,
+      hash: location.hash,
+      closeVisible: !document.querySelector('#homeSearchClose').hidden,
+    }));
+    check('1a. 首页搜索为浮层', overlay.open && overlay.position === 'fixed'
+      && overlay.hash.startsWith('#/search/') && overlay.closeVisible,
+      `top=${overlay.gridTop} hash=${overlay.hash}`);
+    await page.click('#homeSearchClose');
+    await new Promise((r) => setTimeout(r, 100));
+    const closed = await page.evaluate(() => ({
+      open: document.body.classList.contains('home-search-open'),
+      hash: location.hash,
+      value: document.querySelector('#homeSearch').value,
+    }));
+    check('1b. 关闭搜索恢复首页', !closed.open && closed.hash === '' && closed.value === '');
+
     // 2. 书号：1001 → 到底有没有神，且结果带 #1001
     await typeSearch('1001');
     const g2 = await group('books');
