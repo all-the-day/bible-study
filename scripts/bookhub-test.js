@@ -101,11 +101,12 @@ async function main() {
       return {
         first: items[0]?.textContent || '',
         hasLoc: !!items[0]?.querySelector('.sr-loc'),
+        hasMatch: items.some(x => x.textContent.includes('两种的认识')),
         hasSlat: items.some(x => x.textContent.includes('两种的认识主耶稣') && x.textContent.includes('十二篮')),
         hasMisc: items.some(x => x.textContent.includes('其他')),
       };
     });
-    const ok5 = r5.first.includes('两种的认识') && r5.hasLoc && r5.hasSlat && r5.hasMisc;
+    const ok5 = r5.hasMatch && r5.hasLoc && r5.hasSlat && r5.hasMisc;
     console.log('5. 合集层搜索:', ok5 ? '✓' : '✗', '|', r5.first.slice(0, 40));
     if (!ok5) fail = 1;
 

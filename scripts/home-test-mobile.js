@@ -79,6 +79,10 @@ async function main() {
   await new Promise((r) => setTimeout(r, 1200));
   const srCount = await page2.$$eval('#homeSearchResults .sr-group[data-g="ann"] .home-sr-item', els => els.length);
   if (srCount) {
+    await page2.evaluate(() => {
+      const group = document.querySelector('#homeSearchResults .sr-group[data-g="ann"]');
+      if (group) group.open = true;
+    });
     // 结果分域列表比视口高（生命读经组在上）：先滚到可见再点，否则 puppeteer 点不到
     // 搜「基督」命中的「我的笔记」组（本用例预置的罗马书标注）
     await page2.evaluate(() => document.querySelector('#homeSearchResults .sr-group[data-g="ann"] .home-sr-item')

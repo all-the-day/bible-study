@@ -2424,14 +2424,11 @@ function bindHomeEvents() {
       if (!q) { hubResults.innerHTML = ''; return; }
       const terms = searchTerms(q);
       const r = searchBookTitles(q, 20);
-      hubHits = r.items;
-      let html = r.items.map(h => `
-        <div class="home-sr-item" data-k="${escapeHtml(h.key)}">
-          <span class="sr-loc">${escapeHtml(h.loc)}</span>${highlightHtml(h.label, terms)}
-        </div>`).join('');
+      hubHits = flattenSearchItems(r.items);
+      let html = r.items.map(h => renderSearchResultItem(h, terms)).join('');
       if (!html) html = '<div class="home-sr-item sr-none">无匹配结果</div>';
       else if (r.total > r.items.length) {
-        html += `<div class="home-sr-item sr-none">共 ${r.total} 条，仅显示前 ${r.items.length} 条</div>`;
+        html += `<div class="home-sr-item sr-none">共 ${r.total} 本，仅显示前 ${r.items.length} 本</div>`;
       }
       if (!state.bookSearchIndex) {
         html += '<div class="sr-loading"><span class="loading-spin"></span>书报目录加载中…</div>';
@@ -2594,7 +2591,7 @@ function bookNumOf(series, volume, book) {
   return hit ? hit[2] : 0;
 }
 
-/* ---- 书报章级索引（全部系列）---- */
+/* ---- 书报章级索引（全部系列）；搜索结果阶段再按书聚合 ---- */
 async function ensureBookSearchIndex() {
   // 书号表上次没取到时允许重建（否则一次网络抖动会让本次会话永久搜不到书号）
   if (state.bookSearchIndex && !state.bookSearchNeedsNumbers) return state.bookSearchIndex;
@@ -2624,8 +2621,7 @@ async function ensureBookSearchIndex() {
   return state.bookSearchPending;
 }
 
-// 条目 = 章。系列名/辑名/书名/书号全进 haystack，故「属灵书报 重生」「1001」都能命；
-// 章级粒度让跳转一步到位，书标题命中时其各章按目录顺序排在前面（正合「找到这本书」）。
+// 索引仍按章保存，避免增大下载量；展示时将同一本书的命中合为一张书卡。
 function buildBookSearchIndex() {
   const items = [];
   if (!(state.bookSeriesIndex && (state.bookSeriesIndex.series || []).length)) return null;
@@ -2653,17 +2649,24 @@ function buildBookSearchIndex() {
   return items;
 }
 
-// 匹配即打分：词都须出现在 haystack（AND）。
-// 纯数字词两条路：精确等于书号（排最前）或作为普通文字匹配（「365」「1988」这类
-// 书名/章名里的数字不能被书号规则吃掉）；其余词按标题/系列/辑匹配。
+// 匹配即打分：词都须出现在 haystack（AND）。书号精确 +100、书/章标题 +50；
+// 系列名或辑名单独命中不算书报结果，避免「福音」把整套系列的章节都带出来。
 function bookEntryScore(e, terms) {
-  let score = 0, titleHit = false, numHit = false;
+  let score = 0, titleHit = false, numHit = false, contentHit = false;
   for (let i = 0; i < terms.length; i++) {
     const t = terms[i];
     if (!e.hay.includes(t)) return -1;
-    if (/^\d+$/.test(t) && e.num && String(e.num) === t) { numHit = true; continue; }
-    if (e.btl.includes(t) || e.ctl.includes(t)) titleHit = true;
+    if (/^\d+$/.test(t) && e.num && String(e.num) === t) {
+      numHit = true;
+      contentHit = true;
+      continue;
+    }
+    if (e.btl.includes(t) || e.ctl.includes(t)) {
+      titleHit = true;
+      contentHit = true;
+    }
   }
+  if (!contentHit) return -1;
   if (numHit) score += 100;
   if (titleHit) score += 50;
   return score;
@@ -2721,65 +2724,133 @@ function bookCatalogItem(c, terms) {
   };
 }
 
-// 书号目录条目的可检索文字（entries 对应的库内书名/系列名/辑名）——多词查询 AND 用
-function catalogEntryHay(c) {
-  let s = String(c.cat || '');
+// 书号目录用于书号与书名检索；系列名、辑名不混入书名字段，避免放大通用词结果。
+function catalogEntryTitles(c) {
+  const titles = [String(c.title || '').toLowerCase()];
   ((c.entries) || []).forEach((e) => {
     const meta = seriesMeta(e.series);
-    const vol = meta && meta.volumes && meta.volumes[e.volume - 1];
-    const bk = vol && vol.books && vol.books[e.book];
-    if (bk) s += ' ' + String(bk.title || '');
-    if (vol) s += ' ' + String(vol.title || '');
-    if (meta && meta.name) s += ' ' + meta.name;
+    const bk = meta && meta.volumes && meta.volumes[e.volume - 1]
+      && meta.volumes[e.volume - 1].books && meta.volumes[e.volume - 1].books[e.book];
+    if (bk && bk.title) titles.push(String(bk.title).toLowerCase());
   });
-  return s.toLowerCase();
+  return [...new Set(titles.filter(Boolean))];
+}
+
+function bookSearchKey(series, volume, book) {
+  return `${series}:${volume}:${book}`;
+}
+
+function bookChapterTotal(e) {
+  const meta = seriesMeta(e.s);
+  const book = meta && meta.volumes && meta.volumes[e.v - 1]
+    && meta.volumes[e.v - 1].books && meta.volumes[e.v - 1].books[e.b];
+  return (book && book.chapters && book.chapters.length) || 0;
 }
 
 function searchBookTitles(q, limit) {
   const terms = searchTerms(q);
   const out = { items: [], total: 0 };
   if (!terms.length) return out;
+  const queryText = terms.join(' ');
+  const groups = new Map();
+  (state.bookSearchIndex || []).forEach((e, order) => {
+    const score = bookEntryScore(e, terms);
+    if (score < 0) return;
+    const numHit = terms.some(t => /^\d+$/.test(t) && e.num && String(e.num) === t);
+    const textTerms = terms.filter(t => !( /^\d+$/.test(t) && e.num && String(e.num) === t ));
+    const titleMatch = textTerms.length > 0 && textTerms.every(t => e.btl.includes(t));
+    const exactTitle = titleMatch && e.btl === queryText;
+    const chapterTerms = textTerms;
+    const chapterHit = chapterTerms.some(t => e.ctl.includes(t));
+    const rank = numHit ? 1000 : exactTitle ? 980 : titleMatch ? 900 : chapterHit ? 700 : 600;
+    const key = bookSearchKey(e.s, e.v, e.b);
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        e, order, score, rank, titleMatch: false, chapters: new Map(),
+      };
+      groups.set(key, group);
+    }
+    if (rank > group.rank) { group.e = e; group.order = order; group.rank = rank; }
+    group.score = Math.max(group.score, score);
+    group.titleMatch = group.titleMatch || titleMatch;
+    if (chapterHit) {
+      const item = {
+        key: `bk:${e.s}:${e.v}:${e.b}:${e.c}`,
+        loc: `${e.sn} · ${e.vt}`,
+        label: `第${e.c + 1}章 ${e.ct}`,
+        s: e.s, v: e.v, b: e.b, c: e.c,
+        go: () => openBookChapter(e.v, e.b, e.c, e.s),
+      };
+      group.chapters.set(item.key, item);
+    }
+  });
+
   const hits = [];
-  // 统一书号目录命中（放最前）：数字词精确等于书号即命中（无论该书挂在哪个系列）；
-  // 多词遵循 AND：数字词匹配书号，其余词匹配目录 title 与 entries 的库内书名/系列名。
+  const suppressed = new Set();
   const cat = state.bookCatalog;
   if (cat && cat.books) {
-    cat.books.forEach((c) => {
-      const titleHay = String(c.title || '').toLowerCase() + ' ' + catalogEntryHay(c);
-      let ok = true, numHit = false;
-      for (const t of terms) {
-        if (/^\d+$/.test(t)) {
-          if (String(c.num) === t) { numHit = true; continue; }
-          // 数字词也要能在 title/entry 里作为文字命中才算（「365」这类书名数字）
-          if (!titleHay.includes(t)) { ok = false; break; }
-        } else if (!titleHay.includes(t)) { ok = false; break; }
-      }
-      if (!ok) return;
-      if (numHit || terms.length > 1) hits.push({ catalog: c, sc: numHit ? 100 : 60 });
+    cat.books.forEach((c, order) => {
+      const titleCandidates = catalogEntryTitles(c);
+      const numHit = terms.some(t => /^\d+$/.test(t) && String(c.num) === t);
+      const matchedTitle = titleCandidates.find(title => terms.every(t =>
+        (/^\d+$/.test(t) && String(c.num) === t) || title.includes(t)));
+      if (!matchedTitle) return;
+      const item = bookCatalogItem(c, terms);
+      const exactTitle = matchedTitle === queryText;
+      const rank = numHit ? 1000 : exactTitle ? 980 : 920;
+      const chapters = new Map();
+      ((c.entries) || []).forEach((entry) => {
+        const key = bookSearchKey(entry.series, entry.volume, entry.book);
+        const group = groups.get(key);
+        if (!group) return;
+        suppressed.add(key);
+        group.chapters.forEach((chapter) => chapters.set(chapter.key, chapter));
+      });
+      item.rank = rank;
+      item.order = order;
+      item.summary = numHit ? '书号命中' : chapters.size ? `书名命中 · 命中 ${chapters.size} 章` : '书名命中';
+      item.chapters = [...chapters.values()];
+      hits.push({ item, rank, order });
     });
   }
-  (state.bookSearchIndex || []).forEach((e) => {
-    const sc = bookEntryScore(e, terms);
-    if (sc < 0) return;
-    out.total++;
-    hits.push({ e, sc });
-  });
-  hits.sort((a, b) => b.sc - a.sc);   // 稳定排序：同分保持目录顺序（系列/辑/书/章）
-  out.total += hits.filter(h => h.catalog).length;   // 书号目录命中计入真实总数
-  const cap = limit || SR_CAP;
-  out.items = hits.slice(0, cap).map((h) => {
-    if (h.catalog) return bookCatalogItem(h.catalog, terms);
-    const e = h.e;
-    return {
-      key: `bk:${e.s}:${e.v}:${e.b}:${e.c}`,
+
+  groups.forEach((group, key) => {
+    if (suppressed.has(key)) return;
+    const e = group.e;
+    const chapters = [...group.chapters.values()];
+    const totalChapters = bookChapterTotal(e);
+    const item = {
+      key: `bk:${e.s}:${e.v}:${e.b}`,
       loc: `${e.sn} · ${e.vt}`,
-      label: `${e.num ? '#' + e.num + ' ' : ''}${e.bt} · 第${e.c + 1}章 ${e.ct}`,
-      s: e.s, v: e.v, b: e.b, c: e.c,
-      go: () => openBookChapter(e.v, e.b, e.c, e.s),
+      label: `${e.num ? '#' + e.num + ' ' : ''}${e.bt}`,
+      summary: group.titleMatch ? `书名命中 · 共 ${totalChapters} 章`
+        : `命中 ${chapters.length} 章`,
+      chapters, s: e.s, v: e.v, b: e.b,
+      go: () => openBookChapter(e.v, e.b, group.titleMatch ? 0 : (chapters[0] ? chapters[0].c : e.c), e.s),
     };
+    hits.push({ item, rank: group.rank, order: group.order });
   });
+
+  // 完整输入系列名时给一个系列入口；普通词只命中书名/章名，不按系列名扩散成大量结果。
+  const seriesList = (state.bookSeriesIndex && state.bookSeriesIndex.series) || [];
+  seriesList.forEach((series, i) => {
+    const name = String(series.name || '').toLowerCase();
+    if (queryText !== name && queryText !== String(series.id || '').toLowerCase()) return;
+    const item = {
+      key: `bs:${series.id}`, loc: '书报系列', label: series.name || series.id,
+      summary: '进入系列目录', go: () => openBookSeries(series.id),
+    };
+    hits.push({ item, rank: 950, order: Number.MAX_SAFE_INTEGER - seriesList.length + i });
+  });
+
+  hits.sort((a, b) => b.rank - a.rank || a.order - b.order);
+  const cap = limit || SR_CAP;
+  out.total = hits.length;
+  out.items = hits.slice(0, cap).map(h => h.item);
   return out;
 }
+
 
 /* ---- 经文 / 注解全文 ---- */
 const VERSE_MARK_RE = /\{\d+\}|\[[a-z]+\]/g;   // 注脚 {N} / 串珠 [a-z] 标记
@@ -3001,6 +3072,7 @@ function collectHomeHits(q) {
   const push = (kind, r) => { if (r && r.items.length) groups.push({ kind, label: SR_KIND_LABEL[kind], items: r.items, total: r.total }); };
   const bc = parseBookChapterQuery(q);
   if (bc) push('bible', { items: [bc], total: 1 });
+  // 首页以找书报为主；明确的经文位置查询仍把读经直达放在第一组。
   push('books', searchBookTitles(q, SR_GROUP_LIMIT));
   push('lr', searchLrTitles(q, SR_GROUP_LIMIT));
   push('verse', searchScripture(q, SR_GROUP_LIMIT));
@@ -3009,6 +3081,28 @@ function collectHomeHits(q) {
   push('morning', searchMorningTitles(q, SR_GROUP_LIMIT));
   push('audio', searchAudioTitles(q, SR_GROUP_LIMIT));
   return groups;
+}
+
+function flattenSearchItems(items) {
+  const out = [];
+  (items || []).forEach((item) => {
+    out.push(item);
+    (item.chapters || []).forEach(chapter => out.push(chapter));
+  });
+  return out;
+}
+
+function renderSearchResultItem(it, terms) {
+  const row = (item, cls) => `<div class="home-sr-item${cls ? ' ' + cls : ''}" data-k="${escapeHtml(item.key)}">` +
+    (item.loc ? `<span class="sr-loc">${escapeHtml(item.loc)}</span>` : '') +
+    `<span class="sr-label">${highlightHtml(item.label, terms)}</span>` +
+    (item.summary ? `<span class="sr-book-summary">${escapeHtml(item.summary)}</span>` : '') + '</div>';
+  if (!it.chapters || !it.chapters.length) return row(it, it.s || it.key.startsWith('bn:') || it.key.startsWith('bs:') ? 'sr-book-card' : '');
+  const children = it.chapters.slice(0, 5).map(ch => row(ch, 'sr-book-chapter')).join('');
+  const remaining = it.chapters.length > 5
+    ? `<div class="sr-book-chapter-foot">另有 ${it.chapters.length - 5} 章匹配</div>` : '';
+  return `<div class="sr-book-result">${row(it, 'sr-book-card')}` +
+    `<details class="sr-book-matches"><summary>查看匹配章节（${it.chapters.length}）</summary>${children}${remaining}</details></div>`;
 }
 
 function searchByKind(kind, q, limit) {
@@ -3028,19 +3122,21 @@ function renderHomeSearch(q) {
   const groups = collectHomeHits(q);
   const flat = [];
   let html = '';
+  const bc = parseBookChapterQuery(q);
+  const openKind = bc ? 'bible' : (groups.some(g => g.kind === 'books') ? 'books' : (groups[0] && groups[0].kind));
   groups.forEach((g) => {
-    html += `<div class="sr-group" data-g="${g.kind}">` +
-      `<div class="sr-group-head">${g.label}<span class="sr-count">${g.total}</span></div>`;
+    const open = g.kind === openKind ? ' open' : '';
+    html += `<details class="sr-group" data-g="${g.kind}"${open}>` +
+      `<summary class="sr-group-head"><span>${g.label}</span><span class="sr-count">${g.total}</span></summary>` +
+      '<div class="sr-group-body">';
     g.items.forEach((it) => {
-      flat.push(it);
-      html += `<div class="home-sr-item" data-k="${escapeHtml(it.key)}">` +
-        (it.loc ? `<span class="sr-loc">${escapeHtml(it.loc)}</span>` : '') +
-        highlightHtml(it.label, terms) + '</div>';
+      flat.push(...flattenSearchItems([it]));
+      html += renderSearchResultItem(it, terms);
     });
     if (g.total > g.items.length) {
-      html += `<div class="home-sr-item sr-more" data-more="${g.kind}">查看全部 ${g.total} 条 ›</div>`;
+      html += `<div class="home-sr-item sr-more" data-more="${g.kind}">查看全部 ${g.total} ${g.kind === 'books' ? '本' : '条'} ›</div>`;
     }
-    html += '</div>';
+    html += '</div></details>';
   });
   if (!groups.length) {
     html = (state.bookSearchIndex || state.bookSearchFailed)
@@ -3052,6 +3148,7 @@ function renderHomeSearch(q) {
   _homeSearchLast = flat;
   results.innerHTML = html;
 }
+
 
 // 首帧同步出结果（已缓存数据 + 经文/注解全文），索引补齐后再刷一次。
 // seq 守卫防慢请求回写；输入已变则丢弃本次补渲染。
@@ -3078,16 +3175,15 @@ function openSearchResultsAll(kind, q) {
   const terms = searchTerms(q);
   const r = searchByKind(kind, q, 200);
   if (!r.items.length) return;
-  const rows = r.items.map(it => `
-    <div class="home-sr-item" data-k="${escapeHtml(it.key)}">
-      ${it.loc ? `<span class="sr-loc">${escapeHtml(it.loc)}</span>` : ''}${highlightHtml(it.label, terms)}
-    </div>`).join('');
-  openPopup(`${SR_KIND_LABEL[kind] || '搜索'} · ${r.total} 条`,
+  const allHits = flattenSearchItems(r.items);
+  const rows = r.items.map(it => renderSearchResultItem(it, terms)).join('');
+  const unit = kind === 'books' ? '本' : '条';
+  openPopup(`${SR_KIND_LABEL[kind] || '搜索'} · ${r.total} ${unit}`,
     `<div class="sr-all">${rows}</div>` +
-    (r.total > r.items.length ? `<div class="sr-all-foot">仅显示前 ${r.items.length} 条，可细化关键词</div>` : ''));
+    (r.total > r.items.length ? `<div class="sr-all-foot">仅显示前 ${r.items.length} ${unit}，可细化关键词</div>` : ''));
   $('popupBody').querySelectorAll('.home-sr-item[data-k]').forEach((el) => {
     el.addEventListener('click', () => {
-      const hit = r.items.find(x => x.key === el.dataset.k);
+      const hit = allHits.find(x => x.key === el.dataset.k);
       closePopupAll();
       if (hit) hit.go();
     });
@@ -6956,19 +7052,24 @@ async function renderDrawerSearch(mod) {
       attrs: `data-sr="lr" data-bk="${t.book}" data-id="${t.id}"`,
     }));
   } else if (mod === 'books') {
-    // 跨全部系列（不再只搜当前系列的元数据）；书号纯数字词走精确匹配
+    // 跨全部系列，结果按书聚合；书卡与展开的命中章共用 go() 定位路径。
     await ensureBookSearchIndex();
     if (my !== _dwSearchSeq) return;
     const r = searchBookTitles(q, 50);
     total = r.total;
-    // 书号目录命中项没有 s/v/b/c，只有 go()（与首页同一套 bookCatalogItem）——
-    // 存进 _dwBookHits 按索引调用它的 go()，否则点 2039/1004/missing 会变成 openBookChapter(NaN,…)。
-    _dwBookHits = r.items;
-    items = r.items.map((x, i) => ({
-      label: x.label, loc: x.loc,
-      attrs: x.go ? `data-sr="books-cat" data-i="${i}"`
-        : `data-sr="books" data-s="${escapeHtml(x.s)}" data-v="${x.v}" data-b="${x.b}" data-c="${x.c}"`,
-    }));
+    _dwBookHits = [];
+    items = r.items.map((x) => {
+      const index = _dwBookHits.push(x) - 1;
+      const chapters = (x.chapters || []).slice(0, 5).map(ch => ({
+        item: ch, index: _dwBookHits.push(ch) - 1,
+      }));
+      return {
+        label: x.label, loc: x.loc, summary: x.summary,
+        attrs: `data-sr="books-cat" data-i="${index}"`, chapters,
+        chapterTotal: (x.chapters || []).length,
+      };
+    });
+
   } else if (mod === 'morning') {
     const trainings = (state.morningIndex && state.morningIndex.trainings) || [];
     for (const t of trainings) {
@@ -7003,12 +7104,18 @@ async function renderDrawerSearch(mod) {
       items = items.concat(books.slice(0, 30).map(b => ({ label: b.name, loc: '', attrs: `data-sr="bible" data-b="${b.index}"` })));
     }
   }
-  // 计数用 slice 前的真实总数，并注明只显示了前多少条（原实现用裁剪后长度，永远显示 50）
+  const unit = mod === 'books' ? '本' : '条';
   const head = `<div class="dw-sr-head">${total
-    ? `「${escapeHtml(q)}」共 ${total} 条结果${total > items.length ? `，显示前 ${items.length} 条` : ''}`
+    ? `「${escapeHtml(q)}」共 ${total} ${unit}结果${total > items.length ? `，显示前 ${items.length} ${unit}` : ''}`
     : `「${escapeHtml(q)}」无结果`}</div>`;
-  res.innerHTML = head + items.map(x =>
-    `<div class="dw-item${x.cur ? ' cur' : ''}" ${x.attrs}>${x.loc ? `<span class="nav-result-loc">${escapeHtml(x.loc)}</span>` : ''}<span class="t">${escapeHtml(x.label)}</span></div>`).join('');
+  const rows = items.map((x) => {
+    const parent = `<div class="dw-item${x.cur ? ' cur' : ''}" ${x.attrs}>${x.loc ? `<span class="nav-result-loc">${escapeHtml(x.loc)}</span>` : ''}<span class="t">${escapeHtml(x.label)}</span>${x.summary ? `<span class="dw-sr-meta">${escapeHtml(x.summary)}</span>` : ''}</div>`;
+    if (!x.chapterTotal) return parent;
+    const chapters = x.chapters.map(ch =>
+      `<div class="dw-item dw-book-chapter" data-sr="books-cat" data-i="${ch.index}"><span class="nav-result-loc">${escapeHtml(ch.item.loc || '')}</span><span class="t">${escapeHtml(ch.item.label || '')}</span></div>`).join('');
+    return `<div class="dw-book-result">${parent}<details class="dw-book-matches"><summary>查看匹配章节（${x.chapterTotal}）</summary>${chapters}${x.chapterTotal > x.chapters.length ? `<div class="dw-book-match-foot">另有 ${x.chapterTotal - x.chapters.length} 章匹配</div>` : ''}</details></div>`;
+  }).join('');
+  res.innerHTML = head + rows;
 }
 
 // 搜索结果点击跳转：清空搜索词，走各模块统一入口（停靠态不关抽屉）

@@ -1266,11 +1266,36 @@ body.bookhub #menuBtn { display: none; }               /* 合集层是层级选�
 .home-sr-item .sr-loc { color: var(--text-muted); margin-right: 8px; font-size: var(--fs-13); }
 /* 统一检索（2026-10-20）：分组头 / 命中高亮 / 查看全部 / 加载态 */
 .sr-group-head {
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 7px 14px 5px; font-size: var(--fs-12); font-weight: 600;
-  color: var(--text-muted); background: var(--surface-alt);
+  color: var(--text-muted); background: var(--surface-alt); cursor: pointer; list-style: none;
 }
+.sr-group-head::-webkit-details-marker { display: none; }
+.sr-group-head::after { content: '⌄'; margin-left: 4px; transition: transform .15s; }
+.sr-group:not([open]) > .sr-group-head::after { transform: rotate(-90deg); }
+.sr-group-head > span:first-child { flex: 1; }
+.sr-group[data-g="books"] > .sr-group-head { color: var(--brand); font-weight: 700; }
 .sr-group .sr-count { font-weight: 400; opacity: .85; }
+.sr-group { border-bottom: 1px solid var(--border); }
+.sr-group:last-of-type { border-bottom: none; }
+.sr-book-result { border-bottom: 1px solid var(--border); }
+.sr-book-card { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 8px; }
+.sr-book-card .sr-loc { flex-basis: 100%; margin-right: 0; }
+.sr-book-card .sr-label { min-width: 0; }
+.sr-book-summary { color: var(--text-muted); font-size: var(--fs-12); }
+.sr-book-matches { border-top: 1px solid var(--border); }
+.sr-book-matches summary, .dw-book-matches summary {
+  padding: 5px 14px 7px; color: var(--brand); font-size: var(--fs-12); cursor: pointer; list-style: none;
+}
+.sr-book-matches summary::-webkit-details-marker, .dw-book-matches summary::-webkit-details-marker { display: none; }
+.sr-book-chapter { padding-left: 28px; font-size: var(--fs-13); }
+.sr-book-chapter-foot, .dw-book-match-foot {
+  padding: 5px 14px 8px; color: var(--text-muted); font-size: var(--fs-12);
+}
+.dw-book-result { border-bottom: 1px solid var(--border); }
+.dw-book-matches { border-top: 1px solid var(--border); }
+.dw-book-chapter { padding-left: 18px; }
+.dw-sr-meta { margin-left: auto; color: var(--text-muted); font-size: var(--fs-12); }
 mark.sr-hit {
   background: rgba(var(--brand-rgb), .18); color: inherit;
   border-radius: 3px; padding: 0 1px;

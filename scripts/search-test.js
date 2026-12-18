@@ -43,10 +43,12 @@ async function main() {
     const group = (k) => page.evaluate((kind) => {
       const g = document.querySelector(`#homeSearchResults .sr-group[data-g="${kind}"]`);
       if (!g) return null;
+      const selector = kind === 'books' ? '.sr-book-card[data-k]' : '.home-sr-item[data-k]';
       return {
         count: +g.querySelector('.sr-count').textContent,
-        items: [...g.querySelectorAll('.home-sr-item[data-k]')].map(x => x.textContent),
+        items: [...g.querySelectorAll(selector)].map(x => x.textContent),
         more: !!g.querySelector('[data-more]'),
+        open: g.open,
       };
     }, k);
 
@@ -60,13 +62,14 @@ async function main() {
     // 2. 书号：1001 → 到底有没有神，且结果带 #1001
     await typeSearch('1001');
     const g2 = await group('books');
-    check('2. 书号精确匹配', !!g2 && g2.items.some(t => t.includes('#1001') && t.includes('到底有没有神')),
-      g2 ? `首条:${(g2.items[0] || '').slice(0, 40)}` : '无书报组');
+    check('2. 书号精确匹配为单书卡', !!g2 && g2.count === 1 && g2.items.length === 1
+      && g2.items[0].includes('#1001') && g2.items[0].includes('到底有没有神'),
+      g2 ? `首条:${(g2.items[0] || '').slice(0, 40)} 总数:${g2.count}` : '无书报组');
 
     // 3. 书号点击直进：点 1001 首条 → 书报模块且该书为「到底有没有神」
     //    （1001 同时存在于 gospel 与 fuyintiandi，两者都算对）
     const jumped2 = await page.evaluate(() => {
-      const g = document.querySelector('#homeSearchResults .sr-group[data-g="books"] .home-sr-item[data-k]');
+      const g = document.querySelector('#homeSearchResults .sr-group[data-g="books"] .sr-book-card[data-k]');
       if (!g) return null;
       g.click();
       return true;
@@ -95,6 +98,8 @@ async function main() {
 
     // 4b. 经文结果点击 → 读经模块并定位到该节
     await page.evaluate(() => {
+      const group = document.querySelector('#homeSearchResults .sr-group[data-g="verse"]');
+      if (group) group.open = true;
       const el = document.querySelector('#homeSearchResults .sr-group[data-g="verse"] .home-sr-item[data-k]');
       if (el) el.click();
     });
@@ -123,20 +128,24 @@ async function main() {
       const more = document.querySelector('#homeSearchResults .sr-group[data-g="books"] [data-more]');
       if (!more) return null;
       more.click();
-      return { title: document.querySelector('#popupTitle').textContent, rows: document.querySelectorAll('#popupBody .home-sr-item[data-k]').length };
+      return { title: document.querySelector('#popupTitle').textContent, rows: document.querySelectorAll('#popupBody .sr-book-card[data-k]').length };
     });
     await new Promise((r) => setTimeout(r, 300));
     const popup6 = opened6 || await page.evaluate(() => ({
       title: document.querySelector('#popupTitle').textContent,
-      rows: document.querySelectorAll('#popupBody .home-sr-item[data-k]').length,
+      rows: document.querySelectorAll('#popupBody .sr-book-card[data-k]').length,
     }));
-    check('6. 真实总数与查看全部', !!g6 && g6.count > 5 && g6.more && popup6.rows > 5 && /条/.test(popup6.title),
+    check('6. 真实书数与查看全部', !!g6 && g6.count > 5 && g6.more && popup6.rows > 5 && /本/.test(popup6.title),
       g6 ? `总数:${g6.count} 弹窗:${popup6.title} 行:${popup6.rows}` : '无书报组');
     await page.evaluate(() => { if (typeof closePopupAll === 'function') closePopupAll(); });
 
     // 7. 命中高亮：结果行含 <mark class="sr-hit">
     const r7 = await page.evaluate(() => document.querySelectorAll('#homeSearchResults mark.sr-hit').length);
     check('7. 命中高亮', r7 > 0, `mark 数:${r7}`);
+    const r7b = await page.evaluate(() => [...document.querySelectorAll('#homeSearchResults .sr-group')]
+      .map(g => ({ kind: g.dataset.g, open: g.open })));
+    check('7b. 首页书报优先展开', r7b[0]?.kind === 'books' && r7b[0]?.open
+      && r7b.filter(g => g.kind !== 'books').every(g => !g.open), JSON.stringify(r7b));
 
     // 8. 空态（此时已在首页，⌂ 隐藏不可点）
     await typeSearch('zzz不存在的词zzz');
@@ -174,7 +183,7 @@ async function main() {
     });
     await new Promise((r) => setTimeout(r, 2000));
     const r9b = await page.evaluate(() => document.querySelector('#dwSearchResults .dw-sr-head')?.textContent || '');
-    const m9b = r9b.match(/共 (\d+) 条结果，显示前 (\d+) 条/);
+    const m9b = r9b.match(/共 (\d+) 本结果，显示前 (\d+) 本/);
     check('9b. 抽屉真实计数', !!m9b && +m9b[1] > +m9b[2], r9b.slice(0, 40));
 
     // 10. 抽屉「书卷+章」：切到读经模块后搜「创24」→ 章结果
@@ -216,6 +225,8 @@ async function main() {
     check('11. 标注搜索结果', !!g11 && g11.items.some(t => t.includes('稳定性跳转唯一标记')),
       g11 ? `总数:${g11.count}` : '无标注组');
     await page.evaluate(() => {
+      const group = document.querySelector('#homeSearchResults .sr-group[data-g="ann"]');
+      if (group) group.open = true;
       const el = document.querySelector('#homeSearchResults .sr-group[data-g="ann"] .home-sr-item[data-k]');
       if (el) el.click();
     });
@@ -253,10 +264,43 @@ async function main() {
       `${r12.s} ${r12.v}:${r12.b}`);
     await page.evaluate(() => { const b = document.querySelector('#homeBtn'); if (b) b.click(); });
     await new Promise((r) => setTimeout(r, 500));
+    await typeSearch('包罗万有的基督');
+    const title2039 = await group('books');
+    check('12c2. 书名命中统一书号卡且不重复', !!title2039
+      && title2039.items.filter(t => t.includes('#2039') && t.includes('包罗万有的基督')).length === 1,
+      title2039 ? `总书卡:${title2039.count} | ${title2039.items.find(t => t.includes('#2039')) || '未命中 #2039'}` : '无书报组');
+    const clickedBookChapter = await page.evaluate(() => {
+      const group = document.querySelector('#homeSearchResults .sr-group[data-g="books"]');
+      const card = group && [...group.querySelectorAll('.sr-book-card[data-k]')]
+        .find(el => el.textContent.includes('#2039'));
+      const details = card && card.nextElementSibling;
+      if (!details || !details.matches('.sr-book-matches')) return false;
+      details.open = true;
+      const chapter = details.querySelector('.home-sr-item[data-k]');
+      if (!chapter) return false;
+      chapter.click();
+      return true;
+    });
+    await new Promise((r) => setTimeout(r, 1800));
+    const titleChapterRoute = await page.evaluate(() => ({
+      mod: state.activeModule, series: state.bookSeries, volume: state.bookVolume,
+      book: state.bookBook, chapter: state.bookChapter,
+    }));
+    check('12c3. 展开书卡后章目精确跳转', clickedBookChapter && titleChapterRoute.mod === 'books'
+      && titleChapterRoute.series === 'sg' && titleChapterRoute.volume === 4 && titleChapterRoute.book === 3
+      && titleChapterRoute.chapter >= 0,
+      `${titleChapterRoute.series} ${titleChapterRoute.volume}:${titleChapterRoute.book}:${titleChapterRoute.chapter}`);
+    await page.evaluate(() => { const b = document.querySelector('#homeBtn'); if (b) b.click(); });
+    await new Promise((r) => setTimeout(r, 500));
     await typeSearch('1055');
     const g12d = await group('books');
-    check('12d. 多部折叠', !!g12d && g12d.items.some(t => t.includes('#1055') && t.includes('8 部')),
-      g12d ? `首条:${(g12d.items[0] || '').slice(0, 46)}` : '无书报组');
+    check('12d. 多部书号聚合成单卡', !!g12d && g12d.count === 1 && g12d.items.length === 1
+      && g12d.items[0].includes('#1055') && g12d.items[0].includes('8 部'),
+      g12d ? `总数:${g12d.count} 首条:${(g12d.items[0] || '').slice(0, 46)}` : '无书报组');
+    await typeSearch('福音');
+    const gospelBooks = await group('books');
+    check('12d2. 系列名不扩散为章级噪音', !!gospelBooks && gospelBooks.count < 2590,
+      gospelBooks ? `书卡数:${gospelBooks.count}` : '无书报组');
     await page.evaluate(() => { const b = document.querySelector('#homeBtn'); if (b) b.click(); });
     await new Promise((r) => setTimeout(r, 500));
     await typeSearch('3177');
