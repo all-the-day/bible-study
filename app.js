@@ -232,7 +232,8 @@ const CHANGELOG = [
   { v: '1.0.80', date: '2026-12-19', items: [
     '首页搜索改成浮层：点搜索框后结果浮在首页上方，首页合集和最近阅读不再被结果推下去；关闭（×/遮罩/Esc/返回）后回到原来的首页位置',
     '书报搜索结果按书聚合：同一本书的多个命中章节收在一张书卡里，可展开查看再点进去，不再一章一条铺满屏幕',
-    '搜索结果跳到阅读页后，按一次返回就直接回首页；设置弹窗补齐键盘操作（Tab 圈闭、Esc 关闭、关闭后焦点回到原处），读屏也能正确识别弹窗',
+    '首页搜索结果跳到阅读页后，按一次返回就直接回首页；设置弹窗补齐键盘操作（Tab 圈闭、Esc 关闭、关闭后焦点回到原处），读屏也能正确识别弹窗',
+    '分享当前位置的链接改为固定的正式网址：之前在电脑预览或 App 里分享出去的是 localhost 地址，对方打开只会指向自己的设备，现在扫码或点链接都能直接落到同一章',
   ] },
   { v: '1.0.79', date: '2026-12-16', items: [
     '按书号就能找到书报：输入书号（如 2039）直接定位到对应书报，不管它原本藏在哪套书里；同一书号的多部书会合并成一条，点进去能看',
@@ -1307,6 +1308,9 @@ function showHome() {
   document.body.classList.remove('mobile-study', 'topic');   // 专题是第三种屏幕，回首页一并退出
   closeBookHub();
   closeHomeSearch(false, true);
+  _homeSearchSeq++;   // 使在途索引补渲染失效：否则返回首页后异步结果又填回已关闭的浮层
+  const hs = $('homeSearch');
+  if (hs) hs.value = '';
   // 清除模块残留类：body-mod-* 会隐藏顶栏按钮（如 #feedbackBtn），不清会导致回首页后顶栏与首次进入不一致
   [...document.body.classList].filter(c => c.startsWith('body-mod-')).forEach(c => document.body.classList.remove(c));
   closePopupAll();
@@ -1540,6 +1544,7 @@ let _routeBusy = false;          // onUrlChange 重入守卫（parse 是异步�
 let _routeRerun = false;         // busy 期间又来的 URL 变化，完成后补跑一次
 let _routePending = false;       // 微任务合并：一次事务内多次导航只写一次 URL
 let _routeLastContainer = null;  // 上次写入 URL 的容器（决定 push/replace）
+let _navFromSearch = false;      // 搜索结果跳转：微任务里跳过第一次的中间态写入
 let _popupReturnFocus = null;     // 通用弹窗关闭后恢复焦点的触发元素
 let _popupReturnFocusId = '';      // 触发元素 ID，弹窗重绘后仍可恢复
 
@@ -1590,6 +1595,12 @@ function syncRoute() {
   queueMicrotask(() => {
     _routePending = false;
     if (!_routeReady || _routeApplying) return;
+    // 搜索跳转：hit.go() 同步改 state，但 enterModule 的中间态按旧位置先写一次；
+    // 跳过这次（want 是旧书），让最终目标位置成为唯一入栈项，返回即回首页。
+    if (_navFromSearch) {
+      _navFromSearch = false;
+      return;
+    }
     const want = formatRoute();
     if (want === null) return;
     const cur = location.hash || '';
@@ -1804,17 +1815,17 @@ function closeHomeSearch(reset = true, keepRoute = false) {
 
 // 搜索结果是从首页临时打开的状态。跳到结果前把当前搜索路由原地替换成首页，
 // 这样目标页的第一次 Android 返回就回到首页，不会先回到已经离开的搜索浮层。
-function closeHomeSearchForNavigation() {
+function closeHomeSearchForNavigation(skipNextSync = true) {
   closeHomeSearch(true, true);
   if (location.hash.startsWith('#/search')) {
     history.replaceState(null, '', location.pathname + location.search);
-    _routeLastContainer = 'home';
+    if (skipNextSync) _navFromSearch = true;
   }
 }
 
 function handleNativeBack(info) {
   if (!$('popup').hidden) { closePopup(); return; }                      // 设置/注脚/人物/确认框…（弹窗栈逐层）
-  if (_homeSearchOpen) { closeHomeSearch(); return; }
+  if (_homeSearchOpen) { closeHomeSearchForNavigation(false); return; }   // 消费 search 历史项（replace 根 URL），避免再次返回重开搜索
   if (!$('floatTool').hidden || !$('markTool').hidden) { hideFloatTool(); hideMarkTool(); return; }   // 划词浮动工具栏（瞬态浮层）
   if (!$('typoModal').hidden) { closeTypoModal(); return; }
   if (!$('updateModal').hidden) { closeUpdateModal(); return; }
@@ -2000,10 +2011,23 @@ function bindCrumbLongPress() {
   crumb.addEventListener('mouseleave', clear);
 }
 
-// 当前位置的可分享网址（无 hash 的屏退回裸地址）
+// 分享链接必须指向生产地址，不能用 location.origin：
+// 本地预览是 http://127.0.0.1:8765，APK 的 WebView 默认是 http://localhost，
+// 二者分享出去对方都打不开。生产入口见 AGENTS.md「部署（Cloudflare Pages）」节：
+// study.duoban.xyz（CNAME → bible-study-7rb.pages.dev，大陆可直连）。
+// 若线上恰好用 pages.dev 域名访问，则沿用当前域名，不需要写死两套。
+const SHARE_SITE = 'https://study.duoban.xyz/';
 function shareUrl() {
   const route = formatRoute();
-  return location.origin + location.pathname + (route || '');
+  let base = SHARE_SITE;
+  try {
+    const h = location.hostname;
+    if (h === 'bible-study-7rb.pages.dev') {
+      base = location.origin + location.pathname;
+      if (!base.endsWith('/')) base += '/';
+    }
+  } catch (e) { /* 跨域/无 location 时退回常量 */ }
+  return base + (route || '');
 }
 
 // 当前位置的人类可读标题（顶栏两段拼起来）
@@ -8612,6 +8636,7 @@ function openPopup(title, bodyHtml, opts) {
       title: $('popupTitle').textContent,
       body: $('popupBody').innerHTML,
       focus: document.activeElement,
+      focusId: document.activeElement && document.activeElement.id || '',   // 重绘后旧节点 detached，按 id 回查
     });
   } else if (!wasOpen) {
     popupStack.length = 0;
@@ -8636,7 +8661,7 @@ function closePopup() {
     $('popup').setAttribute('aria-label', prev.title);
     $('popupBody').innerHTML = prev.body;
     $('popupBack').hidden = popupStack.length === 0;
-    restorePopupFocus(prev.focus);
+    restorePopupFocus(prev.focus, prev.focusId);
     focusPopupFirst();
     return;
   }

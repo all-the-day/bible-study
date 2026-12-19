@@ -90,7 +90,7 @@ async function main() {
       }));
       return {
         cond: r.shown && r.title === '分享' && r.loc.includes('腓立比书') && /3章/.test(r.loc) &&
-          r.svg && r.url.endsWith('#/bible/50/3') && r.copyBtn && r.sysBtn && r.modules > 200,
+          r.svg && r.url === 'https://study.duoban.xyz/#/bible/50/3' && r.copyBtn && r.sysBtn && r.modules > 200,
         extra: JSON.stringify({ ...r, modules: r.modules }),
       };
     });
@@ -104,7 +104,9 @@ async function main() {
         toast: (document.querySelector('.toast') || {}).textContent || '',
       }));
       return {
-        cond: !!r.copied && r.copied.endsWith('#/bible/50/3') && r.copied.startsWith('http'),
+        // 回归点：分享链接必须是生产域名，不能是本地 127.0.0.1 / localhost（APK 里同样不能用 localhost）
+        cond: !!r.copied && r.copied === 'https://study.duoban.xyz/#/bible/50/3' &&
+          !/localhost|127\.0\.0\.1/.test(r.copied),
         extra: JSON.stringify(r),
       };
     });
@@ -246,7 +248,7 @@ async function main() {
       }));
       await page.evaluate(() => closePopupAll());
       return {
-        cond: r.shown && r.title === '分享' && r.url.endsWith('#/bible/50/3') && !r.overflow && r.svgW > 100,
+        cond: r.shown && r.title === '分享' && r.url === 'https://study.duoban.xyz/#/bible/50/3' && !r.overflow && r.svgW > 100,
         extra: JSON.stringify(r),
       };
     });
