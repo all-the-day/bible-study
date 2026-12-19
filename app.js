@@ -1817,9 +1817,11 @@ function closeHomeSearch(reset = true, keepRoute = false) {
 // 这样目标页的第一次 Android 返回就回到首页，不会先回到已经离开的搜索浮层。
 function closeHomeSearchForNavigation(skipNextSync = true) {
   closeHomeSearch(true, true);
+  // 搜索结果跳转：抑制紧随 enterModule 的中间态写入，让最终目标位置成为唯一入栈项；
+  // 否则历史栈多一条旧位置，返回退到旧书而不是首页（search-test 6b / router-test 15b2）。
+  if (skipNextSync) _navFromSearch = true;
   if (location.hash.startsWith('#/search')) {
     history.replaceState(null, '', location.pathname + location.search);
-    if (skipNextSync) _navFromSearch = true;
   }
 }
 
@@ -2613,7 +2615,7 @@ function bindHomeEvents() {
     results.innerHTML = '';
     _homeSearchLast = [];
     closeHomeSearchForNavigation();
-    hit.go();
+    Promise.resolve(hit.go()).then(() => syncRoute());
   });
 }
 
@@ -3306,7 +3308,7 @@ function openSearchResultsAll(kind, q) {
       closePopupAll();
       if (!hit) return;
       closeHomeSearchForNavigation();
-      hit.go();
+      Promise.resolve(hit.go()).then(() => syncRoute());
     };
     el.addEventListener('click', go);
     el.addEventListener('keydown', (e) => {
