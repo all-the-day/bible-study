@@ -202,7 +202,7 @@ async function testApk() {
   await of.init();
   const meta = await of.download({ id: 'books:ni', type: 'books', rev: 'v1', files: [{ path: 'books/ni-1.json' }, { path: 'books/ni-2.json' }] });
   assert.strictEqual(meta.files.length, 2);
-  assert.ok(fs.has('offline/books/ni-1.json'));
+  assert.ok(fs.has('books/ni-1.json'), 'root=files/offline/ 下的相对路径');
   assert.ok(fs.has('offline-meta.json'));
   // P1-2 回归：真实清单 path 带 offline/ 前缀（data/offline 下）；重启后必须仍识别已装包
   await of.download({ id: 'bible:创', type: 'bible', rev: '1', files: [{ path: 'offline/bible/创.text.json.gz' }] });
@@ -216,7 +216,7 @@ async function testApk() {
   assert.ok(of2.isOfflinePath('http://localhost/data/books/ni-1.json'));
   assert.strictEqual(JSON.parse(await of2.decodeText('books/ni-1.json')).a, 1);
   assert.ok(await of2.remove('books:ni'));
-  assert.ok(!fs.has('offline/books/ni-1.json'));
+  assert.ok(!fs.has('books/ni-1.json'));
   const of3 = makeOffline({ backend: 'apk', native, store: makeApkStore(native), fetch: makeFetch(server), storage: fakeStorage() });
   await of3.init();
   assert.strictEqual(of3.status('books:ni'), null);
@@ -237,7 +237,7 @@ async function testApk() {
   assert.ok(await of4.remove('bible:创'));
   assert.strictEqual(of4.entryCount(), 1);
   assert.ok(of4.status('bible:出'), '删「创」包后「出」包仍在（不递归删共享目录）');
-  assert.ok(fs.has('offline/bible/出.text.json.gz'), '「出」的文件还在: ' + [...fs.keys()].join(','));
+  assert.ok(fs.has('bible/出.text.json.gz'), '「出」的文件还在: ' + [...fs.keys()].join(','));
 }
 
 (async () => {

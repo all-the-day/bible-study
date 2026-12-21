@@ -554,7 +554,9 @@ function makeWebStore(opts) {
      write(path, text) → void                     写文本（自动建目录）
      remove(path) → void                          删目录或文件（以 / 结尾表示目录） */
 function makeApkStore(native) {
-  const ROOT = 'offline/';
+  // native 插件的根目录已经是 files/offline/（Java ROOT='offline'），这里传相对该根的文件路径，
+  // 不再加 'offline/' 前缀——否则落成 files/offline/offline/...（真机实测踩过 2026-12-21）
+  const ROOT = '';
   const META = 'offline-meta.json';
   const storage = (typeof localStorage !== 'undefined') ? localStorage : null;
   // 返回的路径口径统一为 rel() 形式（去 data/ 前缀；清单 files[].path 原样是 'offline/bible/...'，
@@ -596,8 +598,8 @@ function makeApkStore(native) {
         return (typeof r === 'object' && 'text' in r) ? r.text : r;
       } catch (e) { return null; }
     },
-    // p 是相对 data/ 的路径（如 'offline/bible/创.text.json.gz'）：ROOT('offline/') 已含前缀，
-    // 若 p 自己以 'offline/' 开头就不再拼第二层（否则 APK 侧落成 offline/offline/...）
+    // p 是相对 data/ 的路径（如 'offline/bible/创.text.json.gz'）：去掉 'offline/' 前缀再交给 native
+    // （native 根即 files/offline/；不能保留 'offline/'，否则双层 offline/offline/）
     async put(p, text) { await native.write({ path: ROOT + String(p).replace(/^offline\//, ''), text }); },
     async prune(pack, keepFiles) { /* 按路径覆盖写，旧文件不影响：整目录清理由 remove 包级负责 */ },
     async removeOne(p) { try { await native.remove({ path: ROOT + String(p).replace(/^offline\//, '') }); } catch (e) { /* 忽略 */ } },
