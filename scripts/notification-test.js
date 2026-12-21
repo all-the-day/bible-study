@@ -45,6 +45,7 @@ async function main() {
       state: JSON.parse(localStorage.getItem('bible-study.noticeState') || '{}'),
     }));
     check('公告查看打开详情弹窗', modal.title === '离线数据页已更新' && modal.body.includes('设置 → 离线数据'), modal.title);
+    check('公告查看后顶部提示条已关闭', await page.evaluate(() => document.querySelector('#globalNotice').hidden));
     check('公告查看后记录 dismiss id', (modal.state.dismissedAnnouncements || []).includes('2026-12-welcome'));
 
     await page.evaluate(() => closePopupAll());

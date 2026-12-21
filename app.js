@@ -2632,10 +2632,12 @@ const READER_MODULES = {
       const last = load(LS_LR_LAST, null) || {};
       state.lrBookIndex = (opts && opts.bookIndex) || last.book || 1;
       state.lrArticleId = (opts && opts.articleId) || last.articleId || null;
+      const bookIndex = state.lrBookIndex;
       // 首次进入读数据：未缓存时这里写 loading 占位（#38：提示归正文入口，不归 ensureLrVolume）
-      showLrMainLoading(state.lrBookIndex);
-      const vol = await ensureLrVolume(state.lrBookIndex);
-      if (!vol) { showLrMainError(state.lrBookIndex); showToast('该卷生命读经数据缺失'); return; }
+      showLrMainLoading(bookIndex);
+      const vol = await ensureLrVolume(bookIndex);
+      if (state.lrBookIndex !== bookIndex) return;
+      if (!vol) { showLrMainError(bookIndex); showToast('该卷生命读经数据缺失'); return; }
       if (!vol.articles.some(a => a.id === state.lrArticleId)) state.lrArticleId = (vol.articles[0] || {}).id;
       state.studyFull = false;
       state.viewMode = 'default';
@@ -2643,9 +2645,11 @@ const READER_MODULES = {
     },
     async renderNav() { renderDrawer(); },   // 停靠抽屉即左栏（含懒加载与搜索）
     async renderMain() {
-      showLrMainLoading(state.lrBookIndex);
-      const vol = await ensureLrVolume(state.lrBookIndex);
-      if (!vol) { showLrMainError(state.lrBookIndex); return; }
+      const bookIndex = state.lrBookIndex;
+      showLrMainLoading(bookIndex);
+      const vol = await ensureLrVolume(bookIndex);
+      if (state.lrBookIndex !== bookIndex) return;
+      if (!vol) { showLrMainError(bookIndex); return; }
       const art = vol.articles.find(a => a.id === state.lrArticleId);
       if (!art) return;
       // 渲染前自愈该篇标注（坐标系 = 源 content 全文）
@@ -2723,16 +2727,29 @@ const READER_MODULES = {
       const last = load(LS_MORNING_LAST, null) || {};
       state.morningPeriod = (opts && opts.period) || last.period || (state.morningIndex.trainings[0] || {}).id || '';
       state.morningChapterId = (opts && opts.chapterId) || last.chapterId || 1;
-      showMorningMainLoading(state.morningPeriod);
-      const data = await ensureMorningData(state.morningPeriod);
-      if (!data) { showMorningMainError(state.morningPeriod); showToast('该期数据缺失'); return; }
+      const periodId = state.morningPeriod;
+      showMorningMainLoading(periodId);
+      const data = await ensureMorningData(periodId);
+      if (state.morningPeriod !== periodId) return;
+      if (!data) {
+        showMorningMainError(periodId);
+        showToast('该期数据缺失');
+        return;
+      }
       if (!data.chapters.some(c => c.number === state.morningChapterId)) state.morningChapterId = (data.chapters[0] || {}).number || 1;
       state.studyFull = false;
       state.viewMode = 'default';
       applyLayout();
     },
     async renderNav() { await ensureMorningData(state.morningPeriod); renderDrawer(); },
-    renderMain() { showMorningMainLoading(state.morningPeriod); renderMorningMain(); },
+    async renderMain() {
+      const periodId = state.morningPeriod;
+      showMorningMainLoading(periodId);
+      const data = await ensureMorningData(periodId);
+      if (state.morningPeriod !== periodId) return;
+      if (!data) { showMorningMainError(periodId); return; }
+      renderMorningMain();
+    },
     renderSide() { renderMorningSide(); },
     renderCrumb() {
       const t = state.morningIndex && state.morningIndex.trainings.find(x => x.id === state.morningPeriod);
@@ -6050,6 +6067,7 @@ async function selectLrVolume(bookIndex) {
   state.lrBookIndex = bookIndex;
   showLrMainLoading(bookIndex);
   const vol = await ensureLrVolume(bookIndex);
+  if (state.lrBookIndex !== bookIndex) return;
   if (!vol) { showLrMainError(bookIndex); showToast('该卷生命读经数据缺失'); return; }
   state.lrArticleId = (vol.articles[0] || {}).id;
   save(LS_LR_LAST, { book: bookIndex, articleId: state.lrArticleId });
@@ -6713,6 +6731,7 @@ async function selectMorningPeriod(periodId) {
   state.morningChapterId = 1;
   showMorningMainLoading(periodId);
   const data = await ensureMorningData(periodId);
+  if (state.morningPeriod !== periodId) return;
   if (!data) { showMorningMainError(periodId); showToast('该期数据缺失'); return; }
   save(LS_MORNING_LAST, { period: periodId, chapterId: 1 });
   const t = state.morningIndex && state.morningIndex.trainings.find(x => x.id === periodId);
@@ -10386,7 +10405,7 @@ function openNoticeAction(action) {
   location.hash = action.value;
 }
 
-function closeGlobalNotice(persist) {
+function closeGlobalNotice(persist, chainNext) {
   const box = $('globalNotice');
   const current = state.notice;
   clearTimeout(_noticeTimer);
@@ -10394,7 +10413,7 @@ function closeGlobalNotice(persist) {
   if (box) { box.hidden = true; box.innerHTML = ''; }
   state.notice = null;
   if (persist && current && current.onDismiss) current.onDismiss();
-  if (!state.notice) { const nextA = latestAnnouncement(); if (nextA) showAnnouncementNotice(nextA); }
+  if (chainNext && !state.notice) { const nextA = latestAnnouncement(); if (nextA) showAnnouncementNotice(nextA); }
 }
 
 function noticeKeyOf(a) { return a && a.id ? 'announcement:' + a.id : ''; }
@@ -10414,17 +10433,17 @@ function renderGlobalNotice() {
     action.textContent = cur.actionLabel;
     action.addEventListener('click', () => {
       const a = state.notice;
-      closeGlobalNotice(false);
+      closeGlobalNotice(false, false);
       if (a && a.onAction) a.onAction();
     });
   }
   const close = box.querySelector('[data-notice-close]');
-  if (close) close.addEventListener('click', () => closeGlobalNotice(true));
+  if (close) close.addEventListener('click', () => closeGlobalNotice(true, true));
   box.hidden = false;
   clearTimeout(_noticeTimer);
   _noticeTimer = null;
   if (cur.seconds > 0) {
-    _noticeTimer = setTimeout(() => { if (state.notice && state.notice.key === cur.key) closeGlobalNotice(false); }, cur.seconds);
+    _noticeTimer = setTimeout(() => { if (state.notice && state.notice.key === cur.key) closeGlobalNotice(true, true); }, cur.seconds);
   }
 }
 
@@ -10454,6 +10473,8 @@ function announcementNoticeRecord(a) {
     onAction: () => {
       const st = noticeState();
       if (!st.dismissedAnnouncements.includes(a.id)) saveNoticeState({ dismissedAnnouncements: [...st.dismissedAnnouncements, a.id] });
+      const nextA = latestAnnouncement();
+      if (nextA && nextA.id !== a.id) showAnnouncementNotice(nextA);
       openAnnouncementModal(a);
     },
     onDismiss: () => {
@@ -10481,22 +10502,27 @@ function openAnnouncementModal(a) {
 async function loadAnnouncements() {
   const cached = announcementsCache();
   if (cached && Array.isArray(cached.announcements)) _latestAnnouncements = cached.announcements;
+  showAnnouncementNotice(latestAnnouncement());
   try {
     const data = await fetchJSON('data/announcements.json', 10000);
     const list = data && Array.isArray(data.announcements) ? data.announcements : [];
-    _latestAnnouncements = list;
-    if (list.length || (data && Array.isArray(data.announcements))) save(LS_ANNOUNCEMENTS_CACHE, { announcements: list });
+    if (Array.isArray(data && data.announcements)) {
+      _latestAnnouncements = list;
+      save(LS_ANNOUNCEMENTS_CACHE, { announcements: list });
+    }
   } catch (e) { /* 离线或清单未部署：使用缓存；没有缓存就静默 */ }
   state.notices = _latestAnnouncements;
   const a = latestAnnouncement();
   if (!a) {
-    if (state.notice && state.notice.kind === 'announcement') closeGlobalNotice(false);
+    if (state.notice && state.notice.kind === 'announcement') closeGlobalNotice(false, false);
     return;
   }
   showAnnouncementNotice(a);
 }
 
 function primeGlobalNotice() {
+  const cached = announcementsCache();
+  if (cached && Array.isArray(cached.announcements)) _latestAnnouncements = cached.announcements;
   const a = latestAnnouncement();
   if (a) showAnnouncementNotice(a);
 }
