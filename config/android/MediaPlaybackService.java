@@ -138,6 +138,15 @@ public class MediaPlaybackService extends Service {
         }
     };
 
+    /** Android 13+ 动态注册非系统广播必须显式传 RECEIVER_NOT_EXPORTED（targetSdk 34 否则 SecurityException） */
+    private void registerReceiverCompat(BroadcastReceiver r, IntentFilter f) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(r, f);
+        }
+    }
+
     private void applyPausedLocally() {
         playing = false;
         releaseWakeLock();
@@ -200,7 +209,7 @@ public class MediaPlaybackService extends Service {
         });
         mediaSession.setActive(true);
         try {
-            registerReceiver(noisyReceiver, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+            registerReceiverCompat(noisyReceiver, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
             noisyRegistered = true;
         } catch (Exception e) {
             Log.w(TAG, "register noisy receiver failed", e);
@@ -213,7 +222,7 @@ public class MediaPlaybackService extends Service {
             f.addAction(ACTION_PREV);
             f.addAction(ACTION_STOP);
             f.addAction(ACTION_STOP_SERVICE);
-            registerReceiver(controlReceiver, f);
+            registerReceiverCompat(controlReceiver, f);
             controlRegistered = true;
         } catch (Exception e) {
             Log.w(TAG, "register control receiver failed", e);
