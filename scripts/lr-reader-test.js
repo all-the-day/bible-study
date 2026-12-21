@@ -55,6 +55,9 @@ async function main() {
   const r4a = await page.evaluate(() => ({
     curLeft: document.querySelector('#dwBody .dw-col .dw-item.cur')?.dataset.l,
     artCount: document.querySelectorAll('#dwBody .dw-cols .dw-col:nth-child(2) .dw-item').length,
+    // #38 回归：抽屉切卷只刷新右栏篇目列表，正文区不得被写成 loading/error（原篇还在）
+    lrLoading: document.querySelectorAll('#lrMain .loading-hint, #lrMain .loading-spin, #lrMain .loading-error').length,
+    lrArticle: document.querySelector('#lrMain .lr-content')?.dataset.article || '',
   }));
   await page.evaluate(() => document.querySelector('#dwBody .dw-cols .dw-col:nth-child(2) .dw-item').click());
   await new Promise((r) => setTimeout(r, 2000));
@@ -65,6 +68,8 @@ async function main() {
   }));
   console.log('4. 抽屉切卷罗马书:', r4a.curLeft === '45' && r4.book === '罗马书' && r4.art === '1' ? '✓' : '✗',
     '| 左栏选中:', r4a.curLeft, '| 停靠篇目:', r4a.artCount, '| 停靠篇目2:', r4.artCount);
+  console.log('4b. 切卷不碰正文(无 spinner 泄漏):', r4a.lrLoading === 0 && r4a.lrArticle === '1' ? '✓' : '✗',
+    '| loading 节点:', r4a.lrLoading, '| 原篇 article:', r4a.lrArticle);
 
   // 5. 模块主区划线 → 工具条出现（验证 handleSelection 卷定位）
   await page.evaluate(() => {

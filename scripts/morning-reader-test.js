@@ -76,6 +76,9 @@ async function main() {
   const r2a = await page.evaluate(() => ({
     periodCur: document.querySelector('#dwBody .dw-col .dw-item.cur')?.textContent,
     arts: document.querySelectorAll('#dwBody .dw-cols .dw-col:nth-child(2) .dw-item').length,
+    // #38 回归：抽屉切期只刷新右栏篇目列表，正文区不得被写成 loading/error
+    lrLoading: document.querySelectorAll('#morningMain .loading-hint, #morningMain .loading-spin, #morningMain .loading-error').length,
+    hasTitle: !!document.querySelector('.morning-title'),
   }));
   await page.evaluate(() => { document.querySelector('#dwBody .dw-cols .dw-col:nth-child(2) .dw-item').click(); });
   await new Promise((r) => setTimeout(r, 2000));
@@ -85,6 +88,8 @@ async function main() {
   }));
   console.log('2. 抽屉切期:', r2a.periodCur === '国殇节国际相调特会' && r2a.arts === 6 && r2.artCount === 6 ? '✓' : '✗',
     '| 期:', r2a.periodCur, '|', r2.title);
+  console.log('2a. 切期不碰正文(无 spinner 泄漏):', r2a.lrLoading === 0 && r2a.hasTitle ? '✓' : '✗',
+    '| loading 节点:', r2a.lrLoading, '| 原篇标题仍在:', r2a.hasTitle);
 
   // 2b. 反馈 #18：切期后经文串链接跟随新篇目（2026-03 第 1 篇 8 个引用）
   const sc2 = await page.evaluate(() =>

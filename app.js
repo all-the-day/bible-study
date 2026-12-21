@@ -2592,8 +2592,10 @@ const READER_MODULES = {
       const last = load(LS_LR_LAST, null) || {};
       state.lrBookIndex = (opts && opts.bookIndex) || last.book || 1;
       state.lrArticleId = (opts && opts.articleId) || last.articleId || null;
+      // 首次进入读数据：未缓存时这里写 loading 占位（#38：提示归正文入口，不归 ensureLrVolume）
+      showLrMainLoading(state.lrBookIndex);
       const vol = await ensureLrVolume(state.lrBookIndex);
-      if (!vol) { showToast('该卷生命读经数据缺失'); return; }
+      if (!vol) { showLrMainError(state.lrBookIndex); showToast('该卷生命读经数据缺失'); return; }
       if (!vol.articles.some(a => a.id === state.lrArticleId)) state.lrArticleId = (vol.articles[0] || {}).id;
       state.studyFull = false;
       state.viewMode = 'default';
@@ -2601,8 +2603,10 @@ const READER_MODULES = {
     },
     async renderNav() { renderDrawer(); },   // 停靠抽屉即左栏（含懒加载与搜索）
     async renderMain() {
+      showLrMainLoading(state.lrBookIndex);
       const vol = await ensureLrVolume(state.lrBookIndex);
-      const art = vol && vol.articles.find(a => a.id === state.lrArticleId);
+      if (!vol) { showLrMainError(state.lrBookIndex); return; }
+      const art = vol.articles.find(a => a.id === state.lrArticleId);
       if (!art) return;
       // 渲染前自愈该篇标注（坐标系 = 源 content 全文）
       const anns = state.annotations.filter(x => x.type === 'lr' && x.book === state.lrBookIndex && x.articleId === art.id);
@@ -2679,15 +2683,16 @@ const READER_MODULES = {
       const last = load(LS_MORNING_LAST, null) || {};
       state.morningPeriod = (opts && opts.period) || last.period || (state.morningIndex.trainings[0] || {}).id || '';
       state.morningChapterId = (opts && opts.chapterId) || last.chapterId || 1;
+      showMorningMainLoading(state.morningPeriod);
       const data = await ensureMorningData(state.morningPeriod);
-      if (!data) { showToast('该期数据缺失'); return; }
+      if (!data) { showMorningMainError(state.morningPeriod); showToast('该期数据缺失'); return; }
       if (!data.chapters.some(c => c.number === state.morningChapterId)) state.morningChapterId = (data.chapters[0] || {}).number || 1;
       state.studyFull = false;
       state.viewMode = 'default';
       applyLayout();
     },
     async renderNav() { await ensureMorningData(state.morningPeriod); renderDrawer(); },
-    renderMain() { renderMorningMain(); },
+    renderMain() { showMorningMainLoading(state.morningPeriod); renderMorningMain(); },
     renderSide() { renderMorningSide(); },
     renderCrumb() {
       const t = state.morningIndex && state.morningIndex.trainings.find(x => x.id === state.morningPeriod);
@@ -5860,7 +5865,8 @@ async function ensureLrVolume(bookIndex) {
   if (state.lrVolPending && state.lrVolPending[bookIndex]) return state.lrVolPending[bookIndex];
   state.lrVolPending = state.lrVolPending || {};
   const p = (async () => {
-    showLoadingHint($('lrMain'), '生命读经加载中…');
+    // 加载/错误 UI 不写这里：本函数还被抽屉浏览、生命读经全卷预取等后台路径调用，
+    // 写 #lrMain 会顶掉正文且无人重绘（#38）。由真正渲染主区的入口（enter/renderMain）负责提示。
     try {
       const data = await fetchJSONStall(`data/lifereading/${encodeURIComponent(b.acronym)}.json`);
       data.bookIndex = bookIndex;
@@ -5868,19 +5874,27 @@ async function ensureLrVolume(bookIndex) {
       state.lrVolumes[bookIndex] = data;
       return data;
     } catch (e) {
-      // 重试：加载成功后若仍在模块内，重渲染主区（替换错误提示）
-      showLoadingError($('lrMain'), '生命读经加载失败', () => {
-        ensureLrVolume(bookIndex).then(() => {
-          if (state.activeModule === 'lifereading') READER_MODULES.lifereading.renderMain();
-        });
-      });
-    return null;
+      return null;
     } finally {
       delete state.lrVolPending[bookIndex];
     }
   })();
   state.lrVolPending[bookIndex] = p;
   return p;
+}
+
+// 生命读经主区进入/切换时调用：未缓存时写 loading 占位；失败写错误+重试
+// （#38：提示只由真正更新正文的路径触发，抽屉切卷/预取等后台调用不碰 #lrMain）
+function showLrMainLoading(bookIndex) {
+  if (state.lrVolumes[bookIndex]) return;
+  showLoadingHint($('lrMain'), '生命读经加载中…');
+}
+function showLrMainError(bookIndex) {
+  showLoadingError($('lrMain'), '生命读经加载失败', () => {
+    ensureLrVolume(bookIndex).then((vol) => {
+      if (vol && state.activeModule === 'lifereading' && state.lrBookIndex === bookIndex) READER_MODULES.lifereading.renderMain();
+    });
+  });
 }
 
 /* ============ 生命读经阅读器模块 ============ */
@@ -5994,8 +6008,9 @@ async function selectLrArticle(articleId) {
 // 切卷 → 该卷第一篇
 async function selectLrVolume(bookIndex) {
   state.lrBookIndex = bookIndex;
+  showLrMainLoading(bookIndex);
   const vol = await ensureLrVolume(bookIndex);
-  if (!vol) { showToast('该卷生命读经数据缺失'); return; }
+  if (!vol) { showLrMainError(bookIndex); showToast('该卷生命读经数据缺失'); return; }
   state.lrArticleId = (vol.articles[0] || {}).id;
   save(LS_LR_LAST, { book: bookIndex, articleId: state.lrArticleId });
   const firstArt = (vol.articles || []).find(a => a.id === state.lrArticleId);
@@ -6536,17 +6551,13 @@ async function ensureMorningData(periodId) {
   if (state.morningPending && state.morningPending[periodId]) return state.morningPending[periodId];
   state.morningPending = state.morningPending || {};
   const p = (async () => {
-    showLoadingHint($('morningMain'), '听抄加载中…');
+    // 加载/错误 UI 不写这里（#38）：本函数还被抽屉切期、全期检索预取等后台路径调用，
+    // 写 #morningMain 会顶掉正文且无人重绘。提示归正文入口（enter / renderMain）。
     try {
       const data = await fetchJSONStall(`data/morning/${periodId}.json`);
       state.morningData[periodId] = data;
       return data;
     } catch (e) {
-      showLoadingError($('morningMain'), '听抄加载失败', () => {
-        ensureMorningData(periodId).then(() => {
-          if (state.activeModule === 'morning') READER_MODULES.morning.renderMain();
-        });
-      });
       return null;
     } finally {
       delete state.morningPending[periodId];
@@ -6554,6 +6565,18 @@ async function ensureMorningData(periodId) {
   })();
   state.morningPending[periodId] = p;
   return p;
+}
+// 听抄主区加载/错误提示（只由正文入口触发；未缓存才写占位）
+function showMorningMainLoading(periodId) {
+  if (state.morningData[periodId]) return;
+  showLoadingHint($('morningMain'), '听抄加载中…');
+}
+function showMorningMainError(periodId) {
+  showLoadingError($('morningMain'), '听抄加载失败', () => {
+    ensureMorningData(periodId).then((data) => {
+      if (data && state.activeModule === 'morning' && state.morningPeriod === periodId) READER_MODULES.morning.renderMain();
+    });
+  });
 }
 
 // 主区：当前篇听抄（信息正文层级标题 + 段落），content 逐行 data-base 渲染供标注
@@ -6648,8 +6671,9 @@ async function selectMorningChapter(chapterId) {
 async function selectMorningPeriod(periodId) {
   state.morningPeriod = periodId;
   state.morningChapterId = 1;
+  showMorningMainLoading(periodId);
   const data = await ensureMorningData(periodId);
-  if (!data) { showToast('该期数据缺失'); return; }
+  if (!data) { showMorningMainError(periodId); showToast('该期数据缺失'); return; }
   save(LS_MORNING_LAST, { period: periodId, chapterId: 1 });
   const t = state.morningIndex && state.morningIndex.trainings.find(x => x.id === periodId);
   const ch = data.chapters.find(c => c.number === 1);
@@ -10092,7 +10116,30 @@ function detectLrHeading(line) {
   return null;
 }
 
-// 渲染单行：经文引用包 ref-link，叠加标注 mark（baseOffset 为该行在全文中的偏移）
+// 生命读经标题扫描（只供生命读经正文/TOC 共用，书报与听抄仍走 detectLrHeading 原规则）：
+// 在编号式/短行标题之外，补识别「独立成行的经节短语式小标题」——命根子：
+//   无编号、13–30 字、尾部无标点、不含括号书名号，且上下相邻非空行都是 >40 字长段。
+// 例：歌罗西书·生命读经第十八篇「丰丰富富的在悟性上有充分的确信」(15字)。
+// 上下长段是结构信号（短语可能内嵌在正文段落里，只有独立成行才认），避免放宽字数阈值误伤正文。
+function scanLrHeadings(content) {
+  const lines = (content || '').split('\n');
+  const out = lines.map(line => ({ line, heading: detectLrHeading(line) }));
+  // 非空行下标（找上下相邻非空行用）
+  const nonEmpty = [];
+  for (let i = 0; i < lines.length; i++) if (lines[i].trim() !== '') nonEmpty.push(i);
+  for (let k = 0; k < nonEmpty.length; k++) {
+    const i = nonEmpty[k];
+    if (out[i].heading) continue;   // 已被编号式/短行规则命中
+    const t = lines[i].trim();
+    if (t.length < 13 || t.length > 30) continue;
+    if (/[。，；：？！、」』）】]$/.test(t)) continue;
+    if (/[（(【[《]/.test(t)) continue;
+    const prev = k > 0 ? lines[nonEmpty[k - 1]].trim() : '';
+    const next = k < nonEmpty.length - 1 ? lines[nonEmpty[k + 1]].trim() : '';
+    if (prev.length > 40 && next.length > 40) out[i].heading = { level: 0 };
+  }
+  return out;
+}
 // persons 可选：人物链接片段 [{start,end,pid}]，与经文引用重叠时以经文引用为准（不套两层链接）
 function renderLrLine(parent, text, baseOffset, annotations, defaultAcronym, carry, persons, fnNums) {
   const refs = detectRefs(text || '', defaultAcronym, carry);
@@ -10140,11 +10187,13 @@ function renderLrLine(parent, text, baseOffset, annotations, defaultAcronym, car
 
 function renderLrContent(parent, content, annotations, idPrefix, defaultAcronym) {
   const lines = (content || '').split('\n');
+  const scanned = scanLrHeadings(content);
   let offset = 0;
   let hIdx = 0;
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (line.trim() === '') { offset += line.length + 1; continue; }
-    const heading = detectLrHeading(line);
+    const heading = scanned[i] && scanned[i].heading;
     const div = document.createElement('div');
     div.className = heading ? `lr-head lr-h${heading.level}` : 'lr-para';
     // 记录该行在源 content 中的偏移（含换行），供 plainOffset 做选区偏移换算，
@@ -10162,12 +10211,7 @@ function renderLrContent(parent, content, annotations, idPrefix, defaultAcronym)
 
 // 提取生命读经纲目（返回 [{level, text}]）
 function extractLrHeadings(content) {
-  const headings = [];
-  for (const line of (content || '').split('\n')) {
-    const h = detectLrHeading(line);
-    if (h) headings.push({ level: h.level, text: line.trim() });
-  }
-  return headings;
+  return scanLrHeadings(content).filter(h => h.heading).map(h => ({ level: h.heading.level, text: h.line.trim() }));
 }
 
 // 渲染纲目索引（点击滚动到对应标题）
