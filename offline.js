@@ -560,21 +560,23 @@ function makeApkStore(native) {
   // 返回的路径口径统一为 rel() 形式（去 data/ 前缀；清单 files[].path 原样是 'offline/bible/...'，
   // 而本地测试/简化调用也可能给 'books/...'——所以**比较时双方都过 rel()**，listAll 保持原生相对路径）。
   async function listAll() {
-    const r = await native.list(ROOT);
+    // ★ Capacitor 插件方法只收**一个对象参数**（JS 侧的位置参数会被忽略）：
+    //   native.list({ path }) / read({ path }) / write({ path, text }) / remove({ path }) / gunzip({ data })
+    const r = await native.list({ path: ROOT });
     const files = Array.isArray(r) ? r : (r && r.files) || [];
     return files.map(f => String(f).replace(/^\.?\//, '').replace(/^offline\//, ''));
   }
   return {
     async readMeta() {
       try {
-        let s = await native.read(META);
+        let s = await native.read({ path: META });
         if (s && typeof s === 'object' && 'text' in s) s = s.text;
         if (s) return JSON.parse(s);
       } catch (e) { /* 走下面兜底 */ }
       try { return JSON.parse((storage && storage.getItem('bible-study.offlineMeta')) || '{}'); } catch (e) { return {}; }
     },
     async writeMeta(m) {
-      try { await native.write(META, JSON.stringify(m)); } catch (e) { /* 忽略 */ }
+      try { await native.write({ path: META, text: JSON.stringify(m) }); } catch (e) { /* 忽略 */ }
       try { storage && storage.setItem('bible-study.offlineMeta', JSON.stringify(m)); } catch (e) { /* 忽略 */ }
     },
     async listPresent(metas) {
@@ -589,21 +591,21 @@ function makeApkStore(native) {
     },
     async get(p) {
       try {
-        const r = await native.read(ROOT + String(p).replace(/^offline\//, ''));
+        const r = await native.read({ path: ROOT + String(p).replace(/^offline\//, '') });
         if (r == null) return null;
         return (typeof r === 'object' && 'text' in r) ? r.text : r;
       } catch (e) { return null; }
     },
     // p 是相对 data/ 的路径（如 'offline/bible/创.text.json.gz'）：ROOT('offline/') 已含前缀，
     // 若 p 自己以 'offline/' 开头就不再拼第二层（否则 APK 侧落成 offline/offline/...）
-    async put(p, text) { await native.write(ROOT + String(p).replace(/^offline\//, ''), text); },
+    async put(p, text) { await native.write({ path: ROOT + String(p).replace(/^offline\//, ''), text }); },
     async prune(pack, keepFiles) { /* 按路径覆盖写，旧文件不影响：整目录清理由 remove 包级负责 */ },
-    async removeOne(p) { try { await native.remove(ROOT + String(p).replace(/^offline\//, '')); } catch (e) { /* 忽略 */ } },
+    async removeOne(p) { try { await native.remove({ path: ROOT + String(p).replace(/^offline\//, '') }); } catch (e) { /* 忽略 */ } },
     async remove(m) {
       // 逐个删本包的文件（★ 不能删父目录：native.remove 对目录是递归删，
       // 会连共享目录里的其他包一起清掉——如删一卷经文会把整个 offline/bible/ 删光）
       for (const f of (m.files || [])) {
-        try { await native.remove(ROOT + String(f.path).replace(/^offline\//, '')); } catch (e) { /* 忽略 */ }
+        try { await native.remove({ path: ROOT + String(f.path).replace(/^offline\//, '') }); } catch (e) { /* 忽略 */ }
       }
     },
   };

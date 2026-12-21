@@ -188,11 +188,12 @@ async function testApk() {
   const fs = new Map();
   // 模拟 Java OfflineStorePlugin 的真实返回契约：
   //   read → {text} | null；list → {files:[...]}；write/remove → {ok}；gunzip → {text}
+  // ★ Capacitor 插件方法只收一个对象参数：用位置参数的假 native 会让「调用签名写错」类 bug 漏掉
   const native = {
-    async list(root) { return { files: [...fs.keys()].filter(k => k.startsWith(root)).map(k => k.replace(/^offline\//, '')) }; },
-    async read(p) { return fs.has(p) ? { text: fs.get(p) } : null; },
-    async write(p, t) { fs.set(p, t); return { ok: true }; },
-    async remove(p) { if (p.endsWith('/')) { for (const k of [...fs.keys()]) if (k.startsWith(p)) fs.delete(k); } else fs.delete(p); return { ok: true }; },
+    async list({ path: root }) { return { files: [...fs.keys()].filter(k => k.startsWith(root)).map(k => k.replace(/^offline\//, '')) }; },
+    async read({ path: p }) { return fs.has(p) ? { text: fs.get(p) } : { text: null }; },
+    async write({ path: p, text: t }) { fs.set(p, t); return { ok: true }; },
+    async remove({ path: p }) { if (p.endsWith('/')) { for (const k of [...fs.keys()]) if (k.startsWith(p)) fs.delete(k); } else fs.delete(p); return { ok: true }; },
     async gunzip({ data }) { return { text: zlib.gunzipSync(Buffer.from(data, 'base64')).toString('utf8') }; },
   };
   const server = { 'books/ni-1.json': JSON.stringify({ a: 1 }), 'books/ni-2.json': JSON.stringify({ b: 2 }),
