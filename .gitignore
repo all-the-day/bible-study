@@ -18,6 +18,8 @@ data/bible-outlines.json
 data/lifereading/
 data/morning/
 data/books/
+data/offline/
+data/offline.json
 
 # 本地密钥
 .env

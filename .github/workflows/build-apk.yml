@@ -64,7 +64,7 @@ jobs:
       - name: 准备 web 资源
         run: |
           mkdir -p www/data/lifereading www/data/books www/data/morning
-          cp index.html app.js style.css manifest.json sw.js sync.js update.js www/
+          cp index.html app.js style.css manifest.json sw.js sync.js update.js offline.js www/
           cp -r icons www/
           cp -r vendor www/   # 二维码生成库（分享弹窗用；纯本地，无网络依赖）
           # APK 内 manifest 版本用 package.json 值重写（App 内更新检查的本地版本依据；
@@ -100,6 +100,9 @@ jobs:
             $CURL "$BASE/$f" -o "www/data/$f"
             check_json "www/data/$f"
           done
+          # 离线包清单（2026-12-20 手动离线下载）：只有清单（~57KB），gz 包数据运行时按需下载，APK 不带 97MB
+          $CURL "$BASE/offline.json" -o "www/data/offline.json"
+          check_json "www/data/offline.json" 
           # 专题（记录块）：每个专题一个数据文件（REGISTRY 新增专题时同步加这里）
           mkdir -p www/data/topics
           for tid in vitality8; do

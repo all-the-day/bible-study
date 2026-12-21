@@ -23,8 +23,9 @@ if (!existsSync(join(ANDROID, "app"))) {
 const javaDir = join(ANDROID, "app", "src", "main", "java", "com", "allday", "biblestudy");
 mkdirSync(javaDir, { recursive: true });
 cpSync(join(SRC, "ApkInstallerPlugin.java"), join(javaDir, "ApkInstallerPlugin.java"));
+cpSync(join(SRC, "OfflineStorePlugin.java"), join(javaDir, "OfflineStorePlugin.java"));
 cpSync(join(SRC, "MainActivity.java"), join(javaDir, "MainActivity.java"));
-console.log("✓ ApkInstallerPlugin.java / MainActivity.java");
+console.log("✓ ApkInstallerPlugin.java / OfflineStorePlugin.java / MainActivity.java");
 
 /* 2. file_paths.xml → app/src/main/res/xml/ */
 const xmlDir = join(ANDROID, "app", "src", "main", "res", "xml");

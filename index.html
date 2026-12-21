@@ -161,6 +161,13 @@
     </main>
   </div>
 
+  <!-- 离线数据下载页（screen='offline'，同 topicView 正交屏幕）：按数据包列出下载/更新/删除 -->
+  <div class="layout" id="offlineView">
+    <main class="text-col" id="offlineTextCol">
+      <div id="offlineMain" class="offline-main"></div>
+    </main>
+  </div>
+
   <div id="floatTool" class="floattool" hidden></div>
   <div id="markTool" class="marktool" hidden></div>
   <div id="noteModal" class="notemodal" hidden>
@@ -253,6 +260,7 @@
   </div>
 
   <script src="vendor/qrcode.js"></script>
+  <script src="offline.js"></script>
   <script src="sync.js"></script>
   <script src="update.js"></script>
   <script src="app.js"></script>

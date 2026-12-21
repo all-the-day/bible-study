@@ -53,6 +53,8 @@ const state = {
   bibleNotes: null,     // {key: {seq: note}}
   bibleXrefs: null,     // {key: {letter: rawString}}
   outlines: null,       // {key: {theme: [{level,text}], items: [{level,text,section,flag}]}}
+  verseLoaded: null,    // {acronym: true} 按卷离线加载过的书卷（ensureBibleData 据此判断当前卷要不要加载）
+  verseWholeLoaded: false, // 完整四件套已加载（此时 verseLoaded 不再有意义）
   lifereading: null,    // {articles: [...]} 当前书卷
   lrMap: load(LS_LR_MAP, {}),  // {key: [articleId]} 手动指定某章的生命读经篇目（覆盖自动匹配）
   annotations: load(LS_ANNOTATIONS, []),
@@ -145,6 +147,11 @@ const state = {
   audioEl: null,             // 单例 <audio>：自绘控件驱动，重渲染不重建（保留播放状态）
   audioSpeed: 1,             // 倍速（纯本地偏好，随 audioLast 一起落盘）
   audioLastSave: 0,          // 播放位置落盘节流时间戳
+  // 离线数据包（offline.js 装配）：状态 + 清单 + 下载进度
+  offline: null,          // BibleOffline 实例（init 时装配）
+  offlineManifest: null,  // data/offline.json 的 packs 列表（离线页用）
+  offlineProg: {},        // {packId: {done,total,got,totalBytes,name}} 下载进度
+  offlineDownloading: {}, // {packId: true} 在途
   audioBuffering: false,     // <audio> waiting 中（卡片内显示「缓冲中…」）
   audioError: false,         // 当前源加载失败（卡片内显示重试，按钮回 ▶）
 };
@@ -229,6 +236,10 @@ function openThemePicker() {
 /* ── 用户语言版本记录（单一来源）：① 使用帮助弹窗「最近更新」；② 更新弹窗「本次更新」。
    纪律：只记用户可见变化、不记 chore/内部改动；用户可见功能发布时在顶部补一行（AGENTS.md 发版流程）。 ── */
 const CHANGELOG = [
+  { v: '1.0.81', date: '2026-12-21', items: [
+    '新增「离线数据下载」：在设置 → 其他 → 离线数据里，按书卷/生命读经/书报/听抄把内容下载到本机；下载过的内容断网也能读，不再每次从服务器重新拉取',
+    '下载内容可单独更新或删除，也能一次全部下载；首页打开 App 的启动速度不再依赖网络重新拉数据',
+  ] },
   { v: '1.0.80', date: '2026-12-19', items: [
     '首页搜索改成浮层：点搜索框后结果浮在首页上方，首页合集和最近阅读不再被结果推下去；关闭（×/遮罩/Esc/返回）后回到原来的首页位置',
     '书报搜索结果按书聚合：同一本书的多个命中章节收在一张书卡里，可展开查看再点进去，不再一章一条铺满屏幕',
@@ -737,6 +748,11 @@ function openSettingsModal() {
           <span class="settings-label">使用帮助</span>
           <span class="settings-arrow">›</span>
         </div>
+        <div class="settings-row" id="setOffline">
+          <span class="settings-label">离线数据</span>
+          <span class="settings-value" id="setOfflineVal">${offlineHomeSub()}</span>
+          <span class="settings-arrow">›</span>
+        </div>
         <div class="settings-row" id="setUpdate">
           <span class="settings-label">检查更新</span>
           <span class="settings-value" id="setUpdateVal">${_updateInfo ? (_updateInfo.hasUpdate ? `新版本 v${_updateInfo.latest.version}` : '已是最新') : '检查更新'}</span>
@@ -801,6 +817,9 @@ function onSettingsRow(e) {
     openHelpPopup();
   } else if (id === 'setUpdate') {
     openUpdateModal();
+  } else if (id === 'setOffline') {
+    closePopupAll();
+    openOfflinePage();
   }
 }
 
@@ -1013,8 +1032,103 @@ function bindViewport() {
 
 const $ = (id) => document.getElementById(id);
 
+/* ============ 离线数据包装配（offline.js） ============
+   把运行数据按包下载到本机（web = Cache Storage；APK = 原生目录），之后 fetch('data/...')
+   若命中已装包就直接读本机副本（经 __rawFetch 跳过拦截，防递归），断网也能读。
+   未装包时一切照旧回源；装了的包永远优先（装了就用本机副本，不每次回源）。 */
+const OFFLINE_MANIFEST_URL = 'data/offline.json';
+let _rawFetch = typeof fetch === 'function' ? fetch.bind(window) : null;
+let _offlineReady = Promise.resolve();   // initOffline 的元数据加载 Promise（拦截器等它 resolve）
+function offlineFetchWrapper() {
+  if (!_rawFetch) return;
+  if (window.__offlineFetchWrapped) return;
+  window.__offlineFetchWrapped = true;
+  window.fetch = function (input, init) {
+    const url = (typeof input === 'string') ? input : (input && input.url) || '';
+    const off = state.offline;
+    if (off && off.backend && !/offline\.json/.test(String(url))) {
+      // 只拦截同源 data/ 请求（跨域同步 API 等一律放行）；离线清单本身永远走网络
+      // 用 URL 解析判断同源（支持相对路径、/data/..、同源绝对 URL，生产域名也可）
+      let u = String(url), sameOrigin = true;
+      try {
+        const parsed = new URL(u, location.href);
+        sameOrigin = parsed.origin === location.origin;
+        u = parsed.pathname;
+      } catch (e) { sameOrigin = false; }
+      if (sameOrigin && /^\/?data\//.test(u.replace(/^\/+/, ''))) {
+        // 已解码（mem 命中）先同步返回，省一次微任务；否则走异步解压路径
+        const syncRes = off.fetchOfflineSync ? off.fetchOfflineSync(u) : null;
+        if (syncRes) return Promise.resolve(syncRes);
+        const hit = off.fetchOffline(u);
+        if (hit) {
+          return Promise.resolve(hit).then((res) => {
+            if (res) return res;
+            return _rawFetch(input, init);
+          }, () => _rawFetch(input, init));   // 离线解码异常 → 回退网络（断网时再报到加载失败）
+        }
+      }
+    }
+    return _rawFetch(input, init);
+  };
+}
+function initOffline() {
+  if (state.offline) return _offlineReady;
+  const BO = window.BibleOffline;
+  if (!BO) return Promise.resolve(null);
+  const native = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.OfflineStore) || null;
+  try {
+    // 没有原生 OfflineStore 插件（旧 APK）→ 退回 web 后端（WebView Cache Storage 也可用）
+    state.offline = BO.makeOffline({ backend: native ? 'apk' : 'web', native });
+  } catch (e) {
+    state.offline = null;
+    return Promise.resolve(null);
+  }
+  // 解压器注入：原生侧用 OfflineStore.gunzip（WebView 的 DecompressionStream 视内核版本）；
+  // 浏览器有 DecompressionStream，走内置路径（gunzipText 先看注入、再回落到内置）
+  if (native && typeof native.gunzip === 'function') {
+    state.offline.setDegzip((b64) => native.gunzip({ data: b64 }));
+  }
+  offlineFetchWrapper();
+  // 元数据加载（已装包清单）完成前，fetch 拦截会看到 inited=false → 一律回源，不会读错
+  _offlineReady = state.offline.init().catch(() => null);
+  return _offlineReady;
+}
+
+
+/* ============ 离线数据包：URL 映射 + 读取 ============
+   离线包里每个原始数据文件 data/<rel> 对应 data/offline/<rel>.gz（build-offline.py 生成）。
+   ensure* 拉数据时先问 state.offline 有没有这一份：有就 fetch data/offline/<rel>.gz
+   （走 fetch 拦截 → 解压读本机副本；没装包时 fetch 打回原有网络请求，行为完全不变）。
+   ★ 不要改 ensure* 里的 url 常量：拦截层按原 url 判断命中，改路径反而让离线副本找不到。 */
+function offlineUrlOf(url) {
+  if (!state.offline) return null;
+  let raw = String(url || '');
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const u = new URL(raw);
+      if (typeof location !== 'undefined' && u.origin !== location.origin) return null;
+      raw = u.pathname.replace(/^\/+/, '');
+    } catch (e) { return null; }
+  }
+  raw = raw.replace(/^\.?\//, '');
+  if (!raw.startsWith('data/')) return null;
+  const rel = raw.slice(5);
+  if (rel.startsWith('offline/')) return null;   // 已是离线副本路径
+  return 'data/offline/' + rel + '.gz';
+}
+// 装了包就改走离线副本路径，否则原样返回（未装包 = 纯在线，一字不改）
+function withOfflineUrl(url) {
+  if (!state.offline) return url;
+  const off = offlineUrlOf(url);
+  if (!off) return url;
+  // 装了对应离线包？（isOfflinePath 按元数据同步判断：装没装）
+  try { if (state.offline.isOfflinePath(off)) return off; } catch (e) { /* 忽略 */ }
+  return url;
+}
+
 /* ============ 数据加载 ============ */
 async function fetchJSON(url, timeoutMs = 25000) {
+  url = withOfflineUrl(url);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -1048,6 +1162,7 @@ async function streamBodyJSON(r, onChunk) {
 /* 大数据文件（书报辑/生命读经卷/听抄期，MB 级）单文件加载：不设总超时，30s 空闲看门狗——
    慢网下载 46s 也会被旧 25s 总超时误杀成「加载失败」（2026-10-10 HAR 实录 ni-1.json 7MB 慢网超时） */
 async function fetchJSONStall(url, idleTimeoutMs = 30000) {
+  url = withOfflineUrl(url);
   const ctrl = new AbortController();
   let idleTimer = setTimeout(() => ctrl.abort(), idleTimeoutMs);
   const bump = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => ctrl.abort(), idleTimeoutMs); };
@@ -1075,7 +1190,8 @@ async function fetchJSONBatchProgress(files, onProgress, idleTimeoutMs = 30000) 
     onProgress(totalLen, stats.reduce((s, x) => s + x.got, 0), files.length, finished);
   };
   async function readOne(i) {
-    const r = await fetch(files[i].url, { signal: ctrl.signal });
+    const u = withOfflineUrl(files[i].url);
+    const r = await fetch(u, { signal: ctrl.signal });
     if (!r.ok) throw new Error(`加载失败 ${files[i].url}: ${r.status}`);
     stats[i].len = +r.headers.get('Content-Length') || 0;
     if (!stats[i].len) lenKnown = false; else totalLen += stats[i].len;
@@ -1184,6 +1300,12 @@ function showLoadingError(container, msg, retryFn) {
 }
 
 async function init() {
+  // 离线数据包装配（offline.js）：必须在任何数据请求前完成，命中已装包即读本机副本
+  let offlineOk = false;
+  try { offlineOk = !!(await initOffline()); } catch (e) { offlineOk = false; }   // 离线不可用（无 Cache Storage / 隐私模式）：保持在线，不阻断启动
+  // 标记：离线包元数据已就绪（离线冷启动兜底用它判断「装了哪些包」）；只有 init 真正成功才算
+  window.__offlineInited = offlineOk;
+  state.offlineReady = offlineOk;
   // 首屏：splash 已由 HTML 静态显示（app.js 加载前即可见），这里并行拉取经节与书卷目录
   // 关键数据加载失败：splash 显示错误+重试（不静默挂死；重试整个 init——失败发生在任何绑定之前，可安全重入）
   let booksData, versesData;
@@ -1228,19 +1350,33 @@ async function init() {
     const last = load(LS_LAST, null);
     const target = (last && state.books.some(b => b.index === last.book)) ? last : { book: 1, chapter: 1 };
     const targetBook = state.books.find(b => b.index === target.book);
-    const files = [
-      { url: 'data/bible-text.json' },
-      { url: 'data/bible-notes.json' },
-      { url: 'data/bible-xrefs.json' },
-      { url: 'data/bible-outlines.json' },
-      // 生命读经缺失卷（CF SPA fallback 回 HTML、json() 解析失败）按 optional 容忍，selectChapter 兜底
-      { url: `data/lifereading/${encodeURIComponent(targetBook.acronym)}.json`, optional: true },
-    ];
-    const [text, notes, xrefs, outlines, lrData] = await fetchJSONBatchProgress(files, splashSetProgress);
-    state.bibleText = text;
-    state.bibleNotes = notes;
-    state.bibleXrefs = xrefs;
-    state.outlines = outlines;
+    // 离线包已下载当前卷经文时（bible:<缩写>），启动只读该卷四个 gz 小包，不再拉 9MB 四件套大文件
+    // （ensureBibleData 内部同款判定；这里先预取它是因为 splash 按本段结果决定是否放行）
+    let offBible = false;
+    if (state.offline) {
+      try { offBible = await ensureBibleBundleBook(targetBook.acronym); } catch (e) { offBible = false; }
+    }
+    const lrUrl = `data/lifereading/${encodeURIComponent(targetBook.acronym)}.json`;
+    const lrOptional = { url: lrUrl, optional: true };   // 生命读经缺失卷按 optional 容忍，selectChapter 兜底
+    const batchFiles = offBible ? [lrOptional]
+      : [{ url: 'data/bible-text.json' }, { url: 'data/bible-notes.json' }, { url: 'data/bible-xrefs.json' }, { url: 'data/bible-outlines.json' }, lrOptional];
+    let lrData;
+    if (batchFiles.length === 1) {
+      // 只剩生命读经一个可选文件：不要为它冒启动失败风险（可选项拉到哪算哪）
+      try { lrData = await fetchJSONStall(lrUrl); } catch (e) { lrData = null; }
+    } else {
+      const res = await fetchJSONBatchProgress(batchFiles, splashSetProgress);
+      if (offBible) { lrData = res[0]; } else {
+        const [text, notes, xrefs, outlines, lr] = res;
+        state.bibleText = text;
+        state.bibleNotes = notes;
+        state.bibleXrefs = xrefs;
+        state.outlines = outlines;
+        state.verseWholeLoaded = true;
+        state.verseLoaded = null;
+        lrData = lr;
+      }
+    }
     if (lrData) {
       lrData.bookIndex = targetBook.index;
       lrData.name = targetBook.name;
@@ -1248,9 +1384,41 @@ async function init() {
     }
     await selectBook(target.book, target.chapter);
   } catch (e) {
-    // 经文数据加载失败：splash 显示错误+重试（首页已渲染在 splash 下，重试只重载数据与预渲染）
-    splashShowError(() => init());
-    return;
+    // 离线兜底（2026-12-20）：断网 + 状态里已装了当前卷经文包 → 不报错，直接放行首页
+    // （未下载的卷/模块进来时再由各自的 ensure 报「加载失败」并给重试）
+    let recovered = false;
+    if (window.__offlineInited && state.offline) {
+      try {
+        const last = load(LS_LAST, null);
+        const tb = state.books.find(b => last && b.index === last.book) || state.books[0];
+        // 必须真正解压并解析出当前卷经文（不能只看 hasPath：文件坏/读失败时放行会得到空白经文页）
+        const ok = await ensureBibleBundleBook(tb.acronym);
+        if (ok && state.bibleText && Object.keys(state.bibleText).some(k => k.startsWith(tb.acronym))) {
+          state.currentBook = tb;
+          state.currentChapter = Math.min((last && last.chapter) || 1, tb.chapters || 1);
+          state.lifereading = state.lrVolumes[tb.index] || null;
+          recovered = true;
+        }
+      } catch (e2) { /* 忽略 */ }
+    }
+    if (!recovered) {
+      // P1-3（CR 2026-12-21）：断网 + 当前卷没下载 → 不能把用户卡死在 splash。
+      // 只要离线子系统已初始化（装过包/有本地元数据），就放行首页与离线管理页：
+      // 已下载的书报/生命读经/听抄都能进；未下载的经卷进去时由各 ensure 显示「加载失败 + 重试」。
+      // 完全没离线包（纯网页首次断网）仍走原有错误+重试，保持旧行为不变。
+      let offlineHasAny = false;
+      try { offlineHasAny = !!(window.__offlineInited && state.offline && state.offline.entryCount() > 0); } catch (e2) { offlineHasAny = false; }
+      if (offlineHasAny) {
+        // 目标卷没包：清掉半成品状态，首页/离线页可进；点进读经时再按需显示加载失败
+        if (state.bibleText && state.verseLoaded) { delete state.verseLoaded[targetBook === undefined ? '' : targetBook.acronym]; }
+        recovered = true;   // 放行（跳过 splashShowError）
+      }
+    }
+    if (!recovered) {
+      // 经文数据加载失败：splash 显示错误+重试（首页已渲染在 splash 下，重试只重载数据与预渲染）
+      splashShowError(() => init());
+      return;
+    }
   }
   splashHide();   // 启动数据全部就绪，放行首页
   initRoute();      // 深链：带 hash 冷启动直接就位（无 hash = 首页；非法 hash 净化回首页）
@@ -1278,7 +1446,7 @@ function renderHomeHistory() {
   const box = $('homeHist');
   if (!box) return;
   const list = load(LS_HISTORY, []).slice(0, HOME_HIST_MAX);
-  if (!list.length) { box.innerHTML = ''; return; }
+  if (!list.length) { box.innerHTML = ''; return; }   // 无历史整块不渲染（离线入口走设置弹窗；home-test 12 锁定空历史隐藏）
   box.innerHTML = `<div class="home-hist-head">
       <span class="home-hist-title">最近阅读</span>
       <button class="home-hist-more" data-hist-all>全部 ›</button>
@@ -1305,7 +1473,7 @@ function showHome() {
   state.screen = 'home';
   pauseAudioForScreen();
   document.body.classList.add('home');
-  document.body.classList.remove('mobile-study', 'topic');   // 专题是第三种屏幕，回首页一并退出
+  document.body.classList.remove('mobile-study', 'topic', 'offline');   // 专题/离线页是正交屏幕，回首页一并退出
   closeBookHub();
   closeHomeSearch(false, true);
   _homeSearchSeq++;   // 使在途索引补渲染失效：否则返回首页后异步结果又填回已关闭的浮层
@@ -1332,6 +1500,279 @@ function showHome() {
    screen='topic' 是第三种屏幕（同 home / bookhub）：独立的 #topicView，不复用 body-mod-* 阅读器容器；
    页面没有正文，所以没有专题内划线 / 屏级笔记——点记录直接进各阅读器模块，标注归各模块自己。 */
 
+/* ============ 离线数据页（screen='offline'，2026-12-20） ============
+   同 topicView 的正交屏幕：#offlineView。列出 data/offline.json 里的数据包（按类型分组），
+   每包可下载 / 更新（线上 rev 变了）/ 删除；显示已装体积。
+   离线包下载后，正常阅读路径会自动走本机副本（withOfflineUrl / fetchOffline），
+   无网时只有已下载的包能读，其余显示加载失败并重试。 */
+let _offlineRerenderTimer = null;
+
+function openOfflinePage(opts) {
+  if (state.screen === 'offline') { renderOfflinePage(); return; }
+  saveReadingScroll();   // 离开工作区前先落一次位置
+  state.screen = 'offline';
+  pauseAudioForScreen();
+  document.body.classList.add('offline');
+  document.body.classList.remove('home', 'bookhub', 'topic', 'mobile-study');
+  [...document.body.classList].filter(c => c.startsWith('body-mod-')).forEach(c => document.body.classList.remove(c));
+  closePopupAll();
+  closeNavDrawer();
+  applyDrawerDock();
+  audioSyncMini();
+  $('bookName').textContent = '离线数据';
+  setChapterLabel([{ text: '下载到本机' }]);
+  renderOfflinePage();
+  if (!(opts && opts.silent)) syncRoute();
+}
+
+let _offlineManifestP = null;
+const LS_OFFLINE_MANIFEST = 'bible-study.offlineManifest';
+function offlineManifestCached() {
+  try { const s = localStorage.getItem(LS_OFFLINE_MANIFEST); return s ? (JSON.parse(s) || null) : null; } catch (e) { return null; }
+}
+async function ensureOfflineManifest() {
+  if (state.offlineManifest) return state.offlineManifest;
+  if (_offlineManifestP) return _offlineManifestP;
+  _offlineManifestP = (async () => {
+    const cached = offlineManifestCached();
+    let fresh = null;
+    try {
+      const m = await fetchJSON(OFFLINE_MANIFEST_URL, 20000);
+      fresh = (m && m.packs) || null;
+    } catch (e) { /* 断网：用本地缓存清单（离线管理页仍可列已装包/删除） */ }
+    if (fresh && fresh.length) {
+      try { localStorage.setItem(LS_OFFLINE_MANIFEST, JSON.stringify(fresh)); } catch (e) { /* 忽略 */ }
+      state.offlineManifest = fresh;
+    } else {
+      state.offlineManifest = cached || [];
+    }
+    _offlineManifestP = null;
+    return state.offlineManifest;
+  })();
+  return _offlineManifestP;
+}
+
+// 首页/设置入口的副标题：已下载几个包 / 共几个
+function offlineHomeSub() {
+  const off = state.offline;
+  if (!off || !off.backend) return '暂不可用';
+  const n = off.entryCount ? off.entryCount() : 0;
+  const total = (state.offlineManifest || []).length;
+  if (!total) return '管理离线数据';
+  return n ? `已下载 ${n} / ${total} 个包` : `共 ${total} 个包`;
+}
+
+function fmtBytes(b) {
+  b = +b || 0;
+  if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+  if (b >= 1024) return Math.round(b / 1024) + ' KB';
+  return b + ' B';
+}
+
+async function renderOfflinePage() {
+  const main = $('offlineMain');
+  if (!main) return;
+  main.innerHTML = '<div class="loading-hint"><span class="loading-spin"></span>离线数据加载中…</div>';
+  const off = state.offline;
+  if (!off || !off.backend) {
+    main.innerHTML = '<div class="empty-hint">当前离线包功能不可用（浏览器不支持 Cache Storage）</div>';
+    return;
+  }
+  await off.init().catch(() => null);
+  const packs = await ensureOfflineManifest();
+  if (state.screen !== 'offline') return;
+  if (!packs.length) {
+    main.innerHTML = `<div class="empty-hint">离线数据清单为空（${OFFLINE_MANIFEST_URL} 加载失败或未生成）——请联网后重试</div>`;
+    return;
+  }
+  // 按类型分组：基础 / 经文 / 生命读经 / 书报 / 听抄
+  const order = ['基础', '经文', '生命读经', '书报', '听抄'];
+  const groups = {};
+  packs.forEach(p => { const g = p.group || '其他'; (groups[g] = groups[g] || []).push(p); });
+  const installed = off.list ? off.list() : [];
+  const installedBytes = installed.reduce((s, m) => s + (m.bytes || 0), 0);
+  const installedCount = off.entryCount();
+  const updatable = packs.filter(p => off.hasUpdate(p)).length;
+
+  let html = `<div class="offline-summary">
+    <div class="offline-summary-txt">已下载 <b>${installedCount}</b> / ${packs.length} 个数据包（${fmtBytes(installedBytes)}）。下载后断网也能读对应的经卷、生命读经、书报和听抄；未下载的内容仍按需在线加载。</div>
+    <div class="offline-summary-actions">
+      <button class="offline-btn primary" id="offlineDownloadAll">全部下载</button>
+      <button class="offline-btn danger" id="offlineRemoveAll"${installedCount ? '' : ' disabled'}>清除全部</button>
+    </div>
+  </div>`;
+  if (updatable) html += `<div class="offline-home-entry-tip">有 ${updatable} 个包可更新（线上数据比本机新）。</div>`;
+  for (const g of order.concat(Object.keys(groups).filter(x => !order.includes(x)))) {
+    if (!groups[g]) continue;
+    html += `<div class="offline-group-title">${escapeHtml(g)}<span class="offline-group-count">· ${groups[g].length} 个</span></div>`;
+    html += groups[g].map(p => offlinePackCard(p)).join('');
+  }
+  main.innerHTML = html;
+  bindOfflinePageEvents();
+  // 下载中刷新卡片进度（定时重绘，只更新进度条与状态文字）
+  clearInterval(_offlineRerenderTimer);
+  _offlineRerenderTimer = setInterval(() => {
+    if (state.screen !== 'offline' || !Object.keys(state.offlineDownloading || {}).length) { clearInterval(_offlineRerenderTimer); _offlineRerenderTimer = null; return; }
+    refreshOfflineProgress();
+  }, 250);
+}
+
+function offlinePackCard(p) {
+  const off = state.offline;
+  const st = off.status(p.id);
+  const prog = state.offlineProg && state.offlineProg[p.id];
+  const downloading = !!(state.offlineDownloading && state.offlineDownloading[p.id]);
+  const canUpdate = !!st && off.hasUpdate(p);
+  const size = (p.files || []).reduce((s, f) => s + (f.size || 0), 0);
+  const metaParts = [fmtBytes(size)];
+  if (st) metaParts.push('已装 ' + fmtBytes(st.bytes || size));
+  let stateCls = '', stateTxt = '';
+  if (downloading && prog) { stateCls = 'busy'; stateTxt = `下载中 ${prog.done}/${prog.total}`; }
+  else if (canUpdate) { stateCls = 'update'; stateTxt = '可更新'; }
+  else if (st) { stateCls = 'installed'; stateTxt = '已下载'; }
+  let actions = '';
+  if (downloading) actions = `<button class="offline-btn" disabled>下载中…</button>`;
+  else if (canUpdate) actions = `<button class="offline-btn primary" data-offline-update="${escapeHtml(p.id)}">更新</button><button class="offline-btn danger" data-offline-remove="${escapeHtml(p.id)}">删除</button>`;
+  else if (st) actions = `<button class="offline-btn danger" data-offline-remove="${escapeHtml(p.id)}">删除</button>`;
+  else actions = `<button class="offline-btn primary" data-offline-dl="${escapeHtml(p.id)}">下载</button>`;
+  if (p.id === 'base') actions = `<button class="offline-btn" data-offline-dl="base">${st ? '重新下载' : '下载'}</button>`;
+  return `<div class="offline-card" data-pack="${escapeHtml(p.id)}">
+    <div class="offline-card-info">
+      <div class="offline-card-title">${escapeHtml(p.title || p.id)}${stateCls ? ` <span class="offline-card-state ${stateCls}">${escapeHtml(stateTxt)}</span>` : ''}</div>
+      <div class="offline-card-meta">${escapeHtml(metaParts.join(' · '))}${p.id === 'base' ? ' · 离线浏览目录/检索必需' : ''}</div>
+      ${downloading && prog ? `<div class="offline-prog"><i style="width:${Math.min(100, Math.floor((prog.got / (prog.totalBytes || 1)) * 100))}%"></i></div>` : ''}
+    </div>
+    <div class="offline-card-actions">${actions}</div>
+  </div>`;
+}
+
+function refreshOfflineProgress() {
+  const cards = document.querySelectorAll('#offlineMain .offline-card');
+  cards.forEach(card => {
+    const id = card.dataset.pack;
+    const prog = state.offlineProg && state.offlineProg[id];
+    if (!prog) return;
+    const bar = card.querySelector('.offline-prog > i');
+    if (bar) bar.style.width = Math.min(100, Math.floor((prog.got / (prog.totalBytes || 1)) * 100)) + '%';
+    const meta = card.querySelector('.offline-card-state.busy');
+    if (meta) meta.textContent = `下载中 ${prog.done}/${prog.total}`;
+  });
+}
+
+function bindOfflinePageEvents() {
+  const main = $('offlineMain');
+  if (!main || main.__offlineBound) return;
+  main.__offlineBound = true;
+  main.addEventListener('click', (e) => {
+    const dl = e.target.closest('[data-offline-dl]');
+    const up = e.target.closest('[data-offline-update]');
+    const rm = e.target.closest('[data-offline-remove]');
+    if (dl) { downloadOfflinePack(dl.dataset.offlineDl, false); return; }
+    if (up) { downloadOfflinePack(up.dataset.offlineUpdate, true); return; }
+    if (rm) {
+      const id = rm.dataset.offlineRemove;
+      confirmDialog('删除离线包', '删除这个包的离线副本？删除后需要时会重新联网加载，阅读笔记不受影响。', async () => {
+        rm.disabled = true;
+        await state.offline.remove(id).catch(() => {});
+        await renderOfflinePage();
+        renderHomeHistory();
+      });
+      return;
+    }
+    if (e.target.closest('#offlineDownloadAll')) {
+      (async () => {
+        const packs = state.offlineManifest || [];
+        for (const p of packs) {
+          const has = !!state.offline.status(p.id);
+          if (!has || state.offline.hasUpdate(p)) {
+            await downloadOfflinePack(p.id, has).catch(() => null);
+          }
+        }
+        renderOfflinePage();
+      })();
+      return;
+    }
+    if (e.target.closest('#offlineRemoveAll')) {
+      confirmDialog('清除全部离线数据', '删除所有已下载的离线数据包？阅读笔记/划线不受影响。', async () => {
+        await state.offline.removeAll().catch(() => {});
+        await renderOfflinePage();
+        renderHomeHistory();
+      });
+    }
+  });
+}
+
+async function downloadOfflinePack(id, isUpdate) {
+  const off = state.offline;
+  if (!off) return;
+  if (state.offlineDownloading[id]) return;
+  const pack = (state.offlineManifest || []).find(p => p.id === id);
+  if (!pack) { showToast('找不到该数据包', 'offline'); return; }
+  state.offlineDownloading[id] = true;
+  state.offlineProg[id] = { done: 0, total: (pack.files || []).length, got: 0, totalBytes: 0, name: '' };
+  if (state.screen === 'offline') renderOfflinePage();
+  try {
+    await off.download(pack, (p) => { state.offlineProg[p.id] = p; });
+    // 更新后清应用侧内存缓存（否则当前会话仍读旧数据；下次进入该模块时重载新包）
+    if (isUpdate) {
+      clearAppCacheForPack(pack);
+      showToast(`${pack.title} 已更新，重新进入该内容后生效`);
+    } else {
+      showToast(`${pack.title} 已下载`);
+    }
+  } catch (e) {
+    showToast(`「${pack.title}」下载失败：${(e && e.message) || '网络错误'}`, 'offline');
+  } finally {
+    delete state.offlineDownloading[id];
+    delete state.offlineProg[id];
+    if (state.screen === 'offline') renderOfflinePage();
+    renderHomeHistory();
+  }
+}
+
+// 离线包更新/删除后：清掉 app 内存里对应类型的缓存（避免旧数据留在会话里）
+function clearAppCacheForPack(pack) {
+  const id = String(pack.id || '');
+  if (id === 'base') {
+    // 目录类：下一次 ensure 重建
+    state.personsData = null; state.lrTitleIndex = null; state.seriesMetaCache = null;
+    state.bookSeriesIndex = null; state.bookNumbers = null; state.bookCatalog = null;
+    state.topicData = {}; state.morningIndex = null; state.audioIndex = null;
+  } else if (id.startsWith('bible:')) {
+    const acr = id.slice(6);
+    if (state.verseLoaded) delete state.verseLoaded[acr];
+    // 从合并后的 bibleText 里去掉该卷键（否则按卷加载判断会认为还在）
+    // 完整四件套加载过（verseWholeLoaded）时也要重置：否则 ensureBibleData 直接 return 不重载该卷。
+    const isMine = (k) => k.startsWith(acr) && /^\d/.test(k.slice(acr.length));
+    for (const dict of [state.bibleText, state.bibleNotes, state.bibleXrefs, state.outlines]) {
+      if (dict) for (const k of Object.keys(dict)) if (isMine(k)) delete dict[k];
+    }
+    if (state.verseWholeLoaded) state.verseWholeLoaded = false;
+    state.verseSearchIndex = null; state.noteSearchIndex = null; _chapterVersesMap = null;
+  } else if (id.startsWith('lifereading:')) {
+    const acr = id.slice(11);
+    const b = (state.books || []).find(x => x.acronym === acr);
+    if (b) { delete state.lrVolumes[b.index]; if (state.lifereading && state.lifereading.bookIndex === b.index) state.lifereading = null; }
+  } else if (id.startsWith('books:')) {
+    // 按辑包 id: books:<series>:<vol>（2026-12-20 起）；旧格式 books:<series> 兼容
+    const parts = id.split(':');
+    const sid = parts[1];
+    const vol = parts[2] ? +parts[2] : null;
+    if (vol) {
+      if (state.bookVolumes[sid]) delete state.bookVolumes[sid][vol];
+    } else {
+      delete state.bookVolumes[sid];
+    }
+    if (state.bookSeries === sid) { state.bookMeta = null; state.bookMetaSeries = null; }
+    if (state.seriesMetaCache) delete state.seriesMetaCache[sid];
+  } else if (id.startsWith('morning:')) {
+    const pid = id.slice(8);
+    delete state.morningData[pid];
+  } else if (id === 'audio') {
+    state.audioIndex = null; state.audioData = {};
+  }
+}
+
 function openTopic(id, opts) {
   const topic = TOPICS[id];
   if (!topic) return;
@@ -1341,7 +1782,7 @@ function openTopic(id, opts) {
   pauseAudioForScreen();
   state.topicId = id;
   document.body.classList.add('topic');
-  document.body.classList.remove('home', 'bookhub', 'mobile-study');
+  document.body.classList.remove('home', 'bookhub', 'mobile-study', 'offline');
   [...document.body.classList].filter(c => c.startsWith('body-mod-')).forEach(c => document.body.classList.remove(c));
   closePopupAll();
   closeNavDrawer();
@@ -1452,7 +1893,7 @@ function openBookHub() {
   state.screen = 'bookhub';
   pauseAudioForScreen();
   document.body.classList.add('bookhub');
-  document.body.classList.remove('home', 'mobile-study', 'topic');
+  document.body.classList.remove('home', 'mobile-study', 'topic', 'offline');
   [...document.body.classList].filter(c => c.startsWith('body-mod-')).forEach(c => document.body.classList.remove(c));
   closePopupAll();
   closeNavDrawer();
@@ -1523,6 +1964,7 @@ function enterWork() {
   document.body.classList.remove('home');
   document.body.classList.remove('bookhub');
   document.body.classList.remove('topic');
+  document.body.classList.remove('offline');
   // 恢复模块类（showHome 会清除，防止 body-mod-* 残留影响首页顶栏样式）
   applyModuleBodyClass(state.activeModule);
   syncModePill();   // pill 高亮与实际视图对齐（跨模块进入时防残留，见 syncModePill 注释）
@@ -1553,6 +1995,7 @@ function routeContainer() {
   if (state.screen === 'home') return _homeSearchOpen ? 'home:search' : 'home';
   if (state.screen === 'bookhub') return 'hub';
   if (state.screen === 'topic') return `topic:${state.topicId}`;   // 专题：按专题分容器（换屏/换卷 = replace）
+  if (state.screen === 'offline') return 'offline';
   const m = state.activeModule;
   if (m === 'bible') return state.currentBook ? `bible:${state.currentBook.index}` : null;
   if (m === 'lifereading') return state.lrBookIndex ? `lr:${state.lrBookIndex}` : null;
@@ -1572,6 +2015,7 @@ function formatRoute() {
   }
   if (state.screen === 'bookhub') return '#/hub';
   if (state.screen === 'topic') return `#/topic/${state.topicId}`;
+  if (state.screen === 'offline') return '#/offline';
   const m = state.activeModule;
   if (m === 'bible') return (state.currentBook && state.currentChapter)
     ? `#/bible/${state.currentBook.index}/${state.currentChapter}` : null;
@@ -1622,6 +2066,7 @@ async function parseRoute() {
   if (seg === 'hub') return { kind: 'hub' };
   if (seg === 'search') return { kind: 'search', query: parts.slice(1).join('/') };
   if (seg === 'notes') return { kind: 'notes' };
+  if (seg === 'offline') return { kind: 'offline' };
   if (seg === 'topic') {
     const id = parts[1];
     if (!id || !TOPICS[id]) return null;
@@ -1701,6 +2146,7 @@ async function applyRoute(r) {
     if (r.kind === 'hub') { openBookHub(); return; }
     if (r.kind === 'notes') { await enterModule('notes'); return; }
     if (r.kind === 'topic') { await openTopic(r.id); return; }
+    if (r.kind === 'offline') { openOfflinePage(); return; }
     if (r.kind === 'bible') {
       await enterModule('bible');
       if (!state.currentBook || state.currentBook.index !== r.book) await selectBook(r.book, r.chapter);
@@ -2364,6 +2810,8 @@ function bindReadingProgress() {
   // 专题屏自己的滚动条（换屏时也要刷新，免得进度线停在上一屏的位置）
   const topicCol = $('topicTextCol');
   if (topicCol) topicCol.addEventListener('scroll', () => updateReadingProgress(bar, visibleScroller()), { passive: true });
+  const offCol = $('offlineTextCol');
+  if (offCol) offCol.addEventListener('scroll', () => updateReadingProgress(bar, visibleScroller()), { passive: true });
   window.addEventListener('resize', () => updateReadingProgress(bar, visibleScroller()));
   updateReadingProgress(bar, scroller);
 }
@@ -2371,6 +2819,7 @@ function bindReadingProgress() {
 // 当前可见的正文滚动容器：阅读器 #textCol，专题 #topicTextCol
 function visibleScroller() {
   if (state.screen === 'topic') return $('topicTextCol') || $('textCol');
+  if (state.screen === 'offline') return $('offlineTextCol') || $('textCol');
   return $('textCol');
 }
 
@@ -3356,14 +3805,19 @@ function renderChapterNav() {
   next.onclick = () => { if (ch < total) selectChapter(ch + 1); };
 }
 
+let _selectBookSeq = 0;   // 竞态守卫：按卷离线加载是异步解压，快速连点两卷时旧请求完成后不得覆盖新目标
 async function selectBook(index, chapter) {
-  state.currentBook = state.books.find(b => b.index === index);
+  const seq = ++_selectBookSeq;
+  const book = state.books.find(b => b.index === index);
+  if (!book) return;
+  state.currentBook = book;
   state.currentChapter = chapter;
   state.lifereading = null; // 重新加载新书卷生命读经
-  $('bookName').textContent = state.currentBook.name;
+  $('bookName').textContent = book.name;
   setChapterLabel([{ text: `${chapter}章`, fixed: true }]);
   save(LS_LAST, { book: index, chapter });
   await ensureBibleData();
+  if (seq !== _selectBookSeq || state.currentBook.index !== index) return;   // 期间已切到别的书卷：丢弃这次
   await selectChapter(chapter);
 }
 
@@ -3391,9 +3845,62 @@ async function selectChapter(chapter) {
   }
 }
 
+/* 经文四件套的离线加载：装了某卷的「经文包」(bible:<卷>) 时，读的数据来自按卷拆的 4 个 gz 包
+   （data/offline/bible/<缩写>.{text,notes,xrefs,outlines}.json.gz），不再拉 9MB 的四个大文件。
+   语义与「先拉四件套再渲染」一致：先载当前卷，渲染；其余已下载的卷随后补进，检索/引用跨卷仍可用。 */
+const BIBLE_BUNDLE_KINDS = ['text', 'notes', 'xrefs', 'outlines'];
+async function ensureBibleBundleBook(acronym) {
+  if (!state.offline) return false;
+  if (!(await state.offline.hasPath(`offline/bible/${acronym}.text.json.gz`))) return false;
+  const [t, n, x, o] = await Promise.all(BIBLE_BUNDLE_KINDS.map(k =>
+    fetchJSONStall(`data/offline/bible/${encPath(acronym)}.${k}.json.gz`).catch(() => null)));
+  if (!t) return false;
+  state.bibleText = state.bibleText || {};
+  state.bibleNotes = state.bibleNotes || {};
+  state.bibleXrefs = state.bibleXrefs || {};
+  state.outlines = state.outlines || {};
+  Object.assign(state.bibleText, t);
+  if (n) Object.assign(state.bibleNotes, n);
+  if (x) Object.assign(state.bibleXrefs, x);
+  if (o) Object.assign(state.outlines, o);
+  state.verseSearchIndex = null;
+  state.noteSearchIndex = null;
+  _chapterVersesMap = null;
+  state.verseLoaded = state.verseLoaded || {};
+  state.verseLoaded[acronym] = true;
+  return true;
+}
+function encPath(s) { return encodeURIComponent(s); }
+
+/* 经文加载：两条路径
+   ① 完整四件套（在线 9MB）：只载一次，之后 state.bibleText 非空即视为全部可用；
+   ② 按卷离线（bible:<卷> 包，每卷 4 个 gz 小包）：只载当前卷 → 切到另一卷时必须再载那一卷
+      （不能因 state.bibleText 已非空就短路——那样切到没载过的卷会空白，切到已下载的卷也不会补）。
+   维护 state.verseLoaded{acronym} 记录按卷载过的卷；完整加载后置 verseWholeLoaded。 */
 async function ensureBibleData() {
-  if (state.bibleText) return;
+  if (state.verseWholeLoaded && state.bibleText) return;
+  if (!state.bibleText) state.verseWholeLoaded = false;
+  const cur = state.currentBook;
+  // 当前卷已按卷载过 → 直接返回
+  if (state.bibleText && cur && state.verseLoaded && state.verseLoaded[cur.acronym]) return;
   showLoadingHint($('verseContainer'), '经文加载中…');
+  // ① 离线优先：装了当前卷的经文包 → 用按卷的四个 gz 包（★ 不是四件套；装了离线包就不再回源）
+  if (state.offline && cur) {
+    try {
+      const off = await ensureBibleBundleBook(cur.acronym);
+      if (off) {
+        // 已下载的其他卷随后补进（不阻塞首屏；补完只影响检索/引用跨卷，不重渲染当前章）
+        const others = state.books.map(b => b.acronym).filter(a => a !== cur.acronym && !(state.verseLoaded && state.verseLoaded[a]));
+        Promise.all(others.map(a => state.offline.hasPath(`offline/bible/${a}.text.json.gz`).then(yes => yes ? ensureBibleBundleBook(a) : false)))
+          .catch(() => null);
+        return;
+      }
+    } catch (e) { /* 离线读取失败 → 退回在线四件套 */ }
+  }
+  // ② 未装当前卷离线包直接在线：先看别的卷是否已按卷载入（已载入部分时只补当前卷，不能拉全量覆盖）
+  if (state.bibleText && cur && state.verseLoaded && Object.keys(state.verseLoaded).length) {
+    // 有按卷数据但当前卷没有：在线拉完整四件套（覆盖合并：完整四件套包含全部卷）
+  }
   try {
     const [text, notes, xrefs, outlines] = await Promise.all([
       fetchJSONStall('data/bible-text.json'),
@@ -3405,6 +3912,11 @@ async function ensureBibleData() {
     state.bibleNotes = notes;
     state.bibleXrefs = xrefs;
     state.outlines = outlines;
+    state.verseWholeLoaded = true;
+    state.verseLoaded = null;
+    state.verseSearchIndex = null;
+    state.noteSearchIndex = null;
+    _chapterVersesMap = null;
   } catch (e) {
     // 失败显示重试（不抛异常：init 后台预渲染失败不应中断事件绑定）；重试走完整 selectBook 链路
     showLoadingError($('verseContainer'), '经文加载失败',
@@ -6857,7 +7369,7 @@ function toggleDrawerDock() {
 }
 
 function openNavDrawer() {
-  if (state.screen === 'home' || state.screen === 'bookhub') return;   // 首页/合集层无阅读位置，不承载导航抽屉
+  if (state.screen === 'home' || state.screen === 'bookhub' || state.screen === 'offline') return;   // 首页/合集层/离线页无阅读位置，不承载导航抽屉
   if (drawerWide() && state.screen === 'work') {
     // 宽屏工作区：notes 用左栏 #navCol 树（不参与停靠抽屉），其余模块停靠展开
     if (state.activeModule === 'notes') return;
@@ -7550,6 +8062,7 @@ let editingAnnId = null;
 
 function bindEvents() {  // 首页：合集块点击 + 顶部搜索 + ⌂ 回首页
   bindHomeEvents();
+  bindOfflinePageEvents();
   bindReadingProgress();
   bindScrollRemember();
   bindDrawerEvents();
@@ -7562,7 +8075,7 @@ function bindEvents() {  // 首页：合集块点击 + 顶部搜索 + ⌂ 回首
   });
   // 菜单 ☰：宽屏工作区=停靠列收起/展开（全模块统一）；窄屏=浮层导航抽屉
   $('menuBtn').addEventListener('click', () => {
-    if (state.screen === 'home' || state.screen === 'bookhub') return;   // 首页/合集层隐藏 ☰（CSS 双保险）
+    if (state.screen === 'home' || state.screen === 'bookhub' || state.screen === 'offline') return;   // 首页/合集层/离线页隐藏 ☰（CSS 双保险）
     if (drawerWide() && state.screen === 'work') {
       const mod = READER_MODULES[state.activeModule];
       if (mod && mod.onMenu) mod.onMenu();

@@ -27,7 +27,7 @@ const DRY = process.argv.includes("--check");
 
 /* 部署白名单：与 AGENTS.md「部署（Cloudflare Pages）」节一致
    （= 运行时文件，排除 scripts/ node_modules .git .github/ config/ resources/ docs/） */
-const FILES = ["index.html", "style.css", "app.js", "sync.js", "update.js", "sw.js", "manifest.json"];
+const FILES = ["index.html", "style.css", "app.js", "offline.js", "sync.js", "update.js", "sw.js", "manifest.json"];
 const DIRS = ["icons", "data", "vendor"];
 
 const md5 = (p) => createHash("md5").update(readFileSync(p)).digest("hex");
@@ -46,7 +46,30 @@ const listStaging = () => [...FILES, ...DIRS].flatMap((name) => {
   return statSync(p).isDirectory() ? walk(p).map((r) => `${name}/${r}`) : [name];
 });
 
+function checkOfflineData() {
+  const mf = join(ROOT, "data", "offline.json");
+  if (!existsSync(mf)) {
+    console.log("⚠ data/offline.json 不存在：先跑 `python scripts/build-offline.py`（离线数据包清单）");
+    return false;
+  }
+  let m;
+  try { m = JSON.parse(readFileSync(mf, "utf8")); } catch (e) { console.log("⚠ data/offline.json 非法 JSON"); return false; }
+  const missing = [];
+  for (const p of m.packs || []) for (const f of p.files || []) if (!existsSync(join(ROOT, "data", f.path))) missing.push(f.path);
+  if (missing.length) {
+    console.log(`⚠ 离线清单引用 ${missing.length} 个缺失文件（示例：${missing.slice(0, 3).join(", ")}）——先重跑 scripts/build-offline.py`);
+    return false;
+  }
+  console.log(`✓ 离线数据：${(m.packs || []).length} 包，引用文件齐全`);
+  return true;
+}
+
 async function main() {
+  const offlineOk = checkOfflineData();
+  if (!offlineOk) {
+    console.error("✗ 离线数据产物缺失：先运行 `python scripts/build-offline.py` 再部署（可用 --allow-missing-offline 跳过）");
+    if (!process.argv.includes("--allow-missing-offline")) process.exit(1);
+  }
   if (!existsSync(STAGING)) {
     console.error(`staging 目录不存在：${STAGING}\n（首次部署请先手工创建并放入 data/，或用 STAGING 环境变量指定路径）`);
     process.exit(1);
