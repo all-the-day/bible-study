@@ -28,9 +28,14 @@ bash scripts/install-hooks.sh
 
 # 部署干跑，不拷贝、不部署
 node scripts/deploy.mjs --check
+
+# 本地构建 APK（不用等 CI）：复现 build-apk.yml 的步骤（准备 www → cap sync → patch-android → gradlew）
+node scripts/build-apk-local.mjs            # 产物 builds/bible-study-local-v{ver}.apk
+node scripts/build-apk-local.mjs --www-only # 只准备 www/（改前端后想立刻试）
+node scripts/build-apk-local.mjs --install  # 构建完 adb install -r 到已连接手机
 ```
 
-- 这是原生 JavaScript 静态 PWA，**没有前端 build、lint、typecheck 或 `npm test`**；APK 由 GitHub Actions + Capacitor 6 云构建。
+- 这是原生 JavaScript 静态 PWA，**没有前端 build、lint、typecheck 或 `npm test`**；APK 由 GitHub Actions + Capacitor 6 云构建。本地也能用 `scripts/build-apk-local.mjs` 构建（要本机 Android SDK platform-34 + build-tools 34.0.0 + JDK 17+ + `npm install`；gradle wrapper 首次要下载 ~190MB，直连不行时手动放 `~/.gradle/wrapper/dists/gradle-8.2.1-all/<hash>/gradle-8.2.1-all.zip` + `.ok`；**gradle 阶段走 HTTPS_PROXY 会 TLS bad_record_mac，脚本已自动清代理，依赖下载走直连**；`android/`、`www/`、`node_modules/`、`builds/` 均在 .gitignore）。
 - `pre-commit` 检查全部 JS/JSON 并运行 `sync2-test.js`；`pre-push` 并发跑全部测试（4 泳道约 3–4 分钟，见「测试与 Git 钩子」节）。测试输出含 `✗`、`FAIL ` 或 `JS 错误: [` 也算失败，不能只看退出码。
 - 数据导出脚本均在 `scripts/` 内运行：`export.py`（经文等）→ `export-verses.py`；`export-spiritual.py`（书报）→ `export-persons.py`；`export-morning-epub.py <epub> --period <期>`（听抄）；`build-topics.py`（专题）；`export-audio.py`（听书元数据）。详见「数据导出」与各脚本表项。
 
