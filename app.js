@@ -236,6 +236,9 @@ function openThemePicker() {
 /* ── 用户语言版本记录（单一来源）：① 使用帮助弹窗「最近更新」；② 更新弹窗「本次更新」。
    纪律：只记用户可见变化、不记 chore/内部改动；用户可见功能发布时在顶部补一行（AGENTS.md 发版流程）。 ── */
 const CHANGELOG = [
+  { v: '1.0.90', date: '2026-12-21', items: [
+    '从旧版（按书卷/按辑下载）升级过来的，之前下载的零散数据包会自动清理掉，不占空间',
+  ] },
   { v: '1.0.88', date: '2026-12-21', items: [
     '离线数据下载改成按大类：离线数据页现在只有 5 项——圣经、生命读经、书报、听抄、目录与检索数据（基础包），不再按书卷/按辑列出上百个包',
     '下载任意大类时如果还没下基础包，会先自动把它带上',
@@ -1581,6 +1584,9 @@ async function ensureOfflineManifest() {
     if (fresh && fresh.length) {
       try { localStorage.setItem(LS_OFFLINE_MANIFEST, JSON.stringify(fresh)); } catch (e) { /* 忽略 */ }
       state.offlineManifest = fresh;
+      // 2026-12-21 包粒度由 186 细包改为 5 大类：清掉已装的「不在新清单里」的旧细包
+      // （旧 id 如 bible:创 / books:ni:1 在新清单下没有卡片，用户无从删除、白占空间）
+      pruneUnknownOfflinePacks(fresh).catch(() => null);
     } else {
       state.offlineManifest = cached || [];
     }
@@ -1588,6 +1594,20 @@ async function ensureOfflineManifest() {
     return state.offlineManifest;
   })();
   return _offlineManifestP;
+}
+
+// 清理不在当前清单里的旧离线包（2026-12-21 细包 → 大类包迁移遗留；只删本地，不影响线上清单）
+async function pruneUnknownOfflinePacks(manifest) {
+  const off = state.offline;
+  if (!off || !off.list) return;
+  const known = new Set((manifest || []).map(p => p.id));
+  // 旧细包可能带前缀匹配新大类（如 bible:创 属 bible）：这些是旧格式残留，一并清掉
+  const stale = (off.list() || []).map(m => m.id).filter(id => !known.has(id));
+  for (const id of stale) {
+    try { await off.remove(id); } catch (e) { /* 忽略 */ }
+  }
+  if (stale.length && state.screen === 'offline') renderOfflinePage();
+  return stale.length;
 }
 
 // 首页/设置入口的副标题：已下载几个包 / 共几个
