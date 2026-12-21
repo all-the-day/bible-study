@@ -265,8 +265,18 @@ node scripts/deploy.mjs --check
 - **断点**：`bible-study.audioLast` = `{collection, lecture, track, time, speed}`，`timeupdate`
   节流 5 秒落盘 + 切讲/切段/离开模块强制落盘；`pagehide` 也存一次。恢复条件严格——
   只在「同一讲同一分片」时跳转 `currentTime`（`loadedmetadata` 里 seek）。
-- **媒体会话**：`navigator.mediaSession` 元数据（讲次名/讲者/合集）+ play/pause/±15 动作。
-  **不承诺后台播放**：网页版受浏览器策略限制，APK 里也在 WebView 存活时才会继续。
+- **系统级播放（APK，2026-12-21）**：`AudioControlPlugin` + `MediaPlaybackService`（`config/android/`，
+  `patch-android.mjs` 注入；Manifest 注入 `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK` /
+  `WAKE_LOCK` / `POST_NOTIFICATIONS` + `<service ... foregroundServiceType="mediaPlayback">`）。
+  服务持有原生 `MediaSession`（锁屏/通知栏/蓝牙耳机按键：播放、暂停、上/下一段、±15 秒、停止）、
+  `PARTIAL_WAKE_LOCK`（息屏保活）、MediaStyle 通知（上一段/播放暂停/下一段/停止，点击回 App）、
+  监听 `ACTION_AUDIO_BECOMING_NOISY`（摘下耳机 → 自动暂停）。**不申请 AudioFocus**（音频仍由 WebView
+  `<audio>` 播放，重复申请会自抢）。JS 是真源：`audioNativeSync()` 在 `play`/`pause`/`playing`/`timeupdate`
+  节流 5s/`error`/`ended` 推 `start`/`setPlaying`/`update`；`bindAudioNative()` 监听原生事件
+  `play/pause/next/prev/noisy/stop/seekTo/forward/rewind` 驱动 `<audio>`；首次绑定 `requestNotification`
+  （Android 13+，拒绝也能播）。**未播不推**（`_audioNativeActive` 门控，防进听书页就弹暂停态通知/拉起前台服务）。
+  APK 下离开听书模块/回首页继续播（迷你播放条 + 通知栏控制）；网页版（无插件）仍暂停。网页版仍走
+  `navigator.mediaSession` 兜底（Android System WebView 里没有 `navigator.mediaSession`，所以原生插件是必需的）。
 - **检索**：首页统一检索`audio` 域（`searchAudioTitles`，标题/讲次号/合集名进 haystack，
   `ensureAudioAll()` 拉全合集——每集 ~15KB）+ 抽屉模块级搜索共用同一函数。
 - **历史**：`pushHistory('audio', {collection, lecture}, '{合集} · 第N讲 {标题}')`，
@@ -281,6 +291,9 @@ node scripts/deploy.mjs --check
   首页检索 + 点击跳转/抽屉搜索/移动端单列无溢出 + 抽屉双栏宽度。**断言不依赖真实出声**，
   只查 `src`/时长可读/`currentTime` 推进；离线环境下第 7 项会失败（预期的环境依赖）。
   `router-test` 补了 `#/audio/niaokan/35` 深链 + 越界讲次钳制到 41。
+  `scripts/audio-native-test.js`（**8783**，12 项，伪 `Capacitor.Plugins.AudioControl`）——未播不拉起前台服务/
+  start 元数据/暂停 setPlaying/原生 play·noisy·next·prev·seekTo·forward·rewind·stop 事件驱动/回首页继续播/
+  timeupdate 节流 update/通知权限请求。
 - **成本**：全程听完一遍约 2.4GB 外网下行，按量计费是唯一持续开销，建议控制台买下行流量包。
   默认域名带 `x-oss-force-download: true`（不影响 `<audio>`，已实测），要更干净的直链体验再绑自定义域名。
 

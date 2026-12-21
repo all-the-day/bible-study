@@ -236,6 +236,11 @@ function openThemePicker() {
 /* ── 用户语言版本记录（单一来源）：① 使用帮助弹窗「最近更新」；② 更新弹窗「本次更新」。
    纪律：只记用户可见变化、不记 chore/内部改动；用户可见功能发布时在顶部补一行（AGENTS.md 发版流程）。 ── */
 const CHANGELOG = [
+  { v: '1.0.85', date: '2026-12-21', items: [
+    '听书做成系统级播放：锁屏和通知栏出现播放控制（上一段 / 播放暂停 / 下一段 / 停止），蓝牙耳机和有线耳机的播放/暂停键也能用',
+    '摘下耳机自动暂停；息屏后继续播放不再被系统掐断（App 在前台服务里保活）',
+    '回到首页或别的页面听书仍在播放，从通知栏或锁屏就能暂停，不用再切回听书页',
+  ] },
   { v: '1.0.84', date: '2026-12-21', items: [
     '修复 App 内离线数据存进双重目录的问题：下载的包现在放在正确位置，断网重开后也能被识别到',
   ] },
@@ -1480,11 +1485,12 @@ function renderHomeHistory() {
 }
 
 // 进首页：body.home 隐藏工作区（CSS 驱动），清掉研读 overlay 残留与弹窗
-// 离开工作区（首页/合集层/专题）时停掉听书：这些屏幕没有任何播放控件，
-// 继续播用户既看不见也停不下来（只能靠锁屏卡片或回模块）
+// 离开工作区（首页/合集层/专题）：听书继续播放（2026-12-21 改成系统级后，主页/合集没有播放控件
+// 也能从通知栏/锁屏控制——音乐软件式）；网页版没有系统控制栏，仍暂停。
 function pauseAudioForScreen() {
   const a = state.audioEl;
   if (!a || a.paused) return;
+  if (audioNative()) { audioSavePos(true); return; }   // APK：继续播，位置由 timeupdate 节流落盘
   if (state.audioLecture && audioLectureData()) audioSavePos(true);
   a.pause();
 }
@@ -2733,13 +2739,13 @@ const READER_MODULES = {
     },
     onMenu() { toggleDrawerDock(); },
     onCrumbClick() { openNavDrawer(); },
-    // 离开模块：暂停 + 落盘（网页版不保证后台播放，APK 也只在 WebView 存活时继续）
+    // 离开模块：落盘；APK 有系统控制栏时继续播放（迷你播放条/通知栏仍可控制），网页版暂停
     // 只在位置有效时落盘：enter 失败（合集数据缺失）时 state.audioLecture 可能为空，
     // 无条件写会把有效断点覆盖成 {lecture:null}
     onLeave() {
       if (!state.audioEl) return;
       if (state.audioLecture && audioLectureData()) audioSavePos(true);
-      state.audioEl.pause();
+      if (!audioNative()) state.audioEl.pause();
     },
   },
   notes: {
@@ -6754,6 +6760,96 @@ function audioLecturesOf(data, groupId) {
   return lecs.filter(l => (l.group || gs[0].id) === groupId);
 }
 
+/* ============ 听书系统级控制（APK 原生 AudioControl 插件，2026-12-21） ============
+   把听书同步到 Android 系统媒体层：MediaSession + 通知栏/锁屏控制 + 蓝牙/耳机按键 +
+   摘下耳机自动暂停 + 息屏保活（PARTIAL_WAKE_LOCK 前台服务）。
+   网页版无此插件（AudioControl 不存在）→ 整块 no-op，仍走 navigator.mediaSession 兜底。
+   JS 侧是真源：<audio> 的 play/pause/ended/timeupdate 推送状态给原生；原生动作（通知栏
+   按钮、耳机按键、摘下耳机）回传事件，由这里转成 audio 操作。 */
+function audioNative() {
+  return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AudioControl) || null;
+}
+// 当前讲次元数据（通知/锁屏显示用）
+function audioNativeMeta() {
+  const d = audioCollection(), lec = audioLectureData();
+  const t = lec && lec.tracks ? lec.tracks[state.audioTrack] : null;
+  const seg = lec && lec.tracks && lec.tracks.length > 1 ? ` · 第${state.audioTrack + 1}段` : '';
+  return {
+    title: lec ? `第${lec.n}讲 ${lec.title}${seg}` : '听书',
+    artist: (d && (d.speaker || d.name)) || '',
+    album: (d && d.name) || '听书',
+    position: Math.round((state.audioEl && state.audioEl.currentTime || 0) * 1000),
+    duration: Math.round((audioDuration() || 0) * 1000),
+    speed: state.audioSpeed || 1,
+  };
+}
+// 推状态给原生：opts.start=true 启动前台服务；opts.playing 覆盖播放态（默认按 <audio>）
+// 服务未启动时（还没播过）不推——避免一进听书页就弹一个「暂停态」通知（也避免后台拉起前台服务）
+let _audioNativeActive = false;
+function audioNativeSync(opts) {
+  const n = audioNative();
+  if (!n) return;
+  const o = opts || {};
+  const a = state.audioEl;
+  const meta = audioNativeMeta();
+  const playing = o.playing !== undefined ? !!o.playing : !!(a && !a.paused && !state.audioError);
+  try {
+    if (o.start) {
+      _audioNativeActive = true;
+      n.start(Object.assign({}, meta, { playing }));
+      return;
+    }
+    if (!_audioNativeActive) return;
+    if (o.playing !== undefined) {
+      n.setPlaying({ playing });
+      return;
+    }
+    n.update(Object.assign({}, meta, { playing }));
+  } catch (e) { /* 原生调用失败不影响网页播放 */ }
+}
+function audioNativeStop() {
+  const n = audioNative();
+  if (!n) return;
+  _audioNativeActive = false;
+  try { n.stop(); } catch (e) { /* 忽略 */ }
+}
+let _audioNativeBound = false;
+function bindAudioNative() {
+  const n = audioNative();
+  if (!n || _audioNativeBound) return;
+  _audioNativeBound = true;
+  const on = (name, fn) => { try { n.addListener(name, fn); } catch (e) { /* 旧版插件无此事件 */ } };
+  // 耳机按键 / 通知栏 / 锁屏：播放、暂停、上/下一段
+  on('play', () => { const a = state.audioEl; if (a && a.paused) audioTogglePlay(); });
+  on('pause', () => { const a = state.audioEl; if (a && !a.paused) a.pause(); });
+  on('next', () => audioStepTrack(1));
+  on('prev', () => audioStepTrack(-1));
+  // 摘下耳机（ACTION_AUDIO_BECOMING_NOISY）：自动暂停
+  on('noisy', () => { const a = state.audioEl; if (a && !a.paused) a.pause(); });
+  // 通知栏「停止」：暂停并清原生通知
+  on('stop', () => { const a = state.audioEl; if (a) a.pause(); audioNativeStop(); });
+  // 锁屏/通知栏拖动进度
+  on('seekTo', (d) => {
+    const a = state.audioEl;
+    const ms = d && typeof d.position === 'number' ? d.position : null;
+    if (a && ms != null) { try { a.currentTime = ms / 1000; } catch (e) { /* 忽略 */ } audioSyncProgress(); }
+  });
+  on('forward', () => audioSeekBy(15));
+  on('rewind', () => audioSeekBy(-15));
+  // 首次播放时请求通知权限（Android 13+；拒绝也能播放，只是通知栏不显示）
+  try { if (n.requestNotification) n.requestNotification(); } catch (e) { /* 忽略 */ }
+}
+// 上一段/下一段（同讲内切分片；边界不动。原生耳机按键与锁屏按钮用）
+function audioStepTrack(delta) {
+  const lec = audioLectureData();
+  if (!lec) return;
+  const next = state.audioTrack + delta;
+  if (next < 0 || next >= lec.tracks.length) return;
+  const a = state.audioEl;
+  const wasPlaying = !!(a && !a.paused);
+  playAudioTrack(next, wasPlaying || true);
+}
+
 /* 单例 <audio>：自绘控件驱动，重渲染不重建（保留播放位置与播放状态）。
    不用原生 controls：各平台外观不一、跟不了主题，且高度吃版面。 */
 function ensureAudioEl() {
@@ -6768,30 +6864,32 @@ function ensureAudioEl() {
     audioSyncProgress();
     audioSyncMini();
   });
-  a.addEventListener('play', audioSyncControls);
+  a.addEventListener('play', () => { audioSyncControls(); audioNativeSync({ start: true }); });
   // 暂停即结束缓冲态：否则「缓冲中 → 用户按暂停」会把 spinner 永久挂在卡片里
-  a.addEventListener('pause', () => { state.audioBuffering = false; audioSyncControls(); audioSyncStatus(); audioSyncMini(); });
+  a.addEventListener('pause', () => { state.audioBuffering = false; audioSyncControls(); audioSyncStatus(); audioSyncMini(); audioNativeSync({ playing: false }); });
   a.addEventListener('timeupdate', () => { audioSyncProgress(); audioSavePos(); audioSyncMini(); });
   // 缓冲/失败要落到界面（反馈 #32）：waiting → 「缓冲中…」，error → 卡片内重试 + 按钮回 ▶。
   // 只靠 error 的 toast 不够：toast 2.6s 消失后界面会一直停在「正在播放 0:00」。
   a.addEventListener('waiting', () => { state.audioBuffering = true; audioSyncStatus(); });
-  a.addEventListener('playing', () => { state.audioBuffering = false; state.audioRetryCount = 0; state.audioRetryUntil = 0; audioSyncStatus(); });
+  a.addEventListener('playing', () => { state.audioBuffering = false; state.audioRetryCount = 0; state.audioRetryUntil = 0; audioSyncStatus(); audioNativeSync(); });
   a.addEventListener('error', audioSyncMini);
   a.addEventListener('canplay', () => { if (!a.paused) { state.audioBuffering = false; audioSyncStatus(); } });
   a.addEventListener('ended', () => {
     state.audioBuffering = false;
     const lec = audioLectureData();
     if (lec && state.audioTrack + 1 < lec.tracks.length) playAudioTrack(state.audioTrack + 1, true);
-    else { audioSyncControls(); audioSyncStatus(); showToast('本讲已听完'); }
+    else { audioSyncControls(); audioSyncStatus(); audioNativeSync({ playing: false }); showToast('本讲已听完'); }
   });
   a.addEventListener('error', () => {
     state.audioBuffering = false;
     state.audioError = !!a.dataset.auUrl;
     audioSyncControls();
     audioSyncStatus();
+    audioNativeSync({ playing: false });
     if (state.activeModule === 'audio' && a.dataset.auUrl) showToast('音频加载失败（检查网络，或该讲尚未上传）');
   });
-  // 锁屏/耳机按键（网页版尽力而为，APK 后台播放不保证）
+  a.addEventListener('timeupdate', () => { audioNativeSyncThrottled(); });
+  // 锁屏/耳机按键（网页版尽力而为；APK 走原生 AudioControl 插件，见 bindAudioNative）
   if ('mediaSession' in navigator) {
     try {
       navigator.mediaSession.setActionHandler('play', () => audioTogglePlay());
@@ -6802,6 +6900,15 @@ function ensureAudioEl() {
   }
   state.audioEl = a;
   return a;
+}
+
+// 进度推送节流：timeupdate 约 4 次/秒，原生锁屏进度不需要那么快（5 秒一次足够）
+let _audioNativeLastPush = 0;
+function audioNativeSyncThrottled() {
+  const now = Date.now();
+  if (now - _audioNativeLastPush < 5000) return;
+  _audioNativeLastPush = now;
+  audioNativeSync();
 }
 
 function audioUpdateMediaSession() {
@@ -6843,6 +6950,8 @@ function audioSetSource(autoplay) {
   audioSyncControls();
   audioSyncProgress();
   audioSyncStatus();
+  // 切段/进讲：元数据变了 → 通知/锁屏标题同步（未开始播也更新，播放中由 play 事件再推 start）
+  audioNativeSync({ playing: !!(a && !a.paused && !state.audioError) });
 }
 
 // 失败后重试：重新拉同一个源（load() 会清掉 error 态）；保留失败时的播放位置，
@@ -8088,6 +8197,7 @@ function bindEvents() {  // 首页：合集块点击 + 顶部搜索 + ⌂ 回首
   bindScrollRemember();
   bindDrawerEvents();
   bindAudioEvents();
+  bindAudioNative();
   // 隐藏/显示注号
   $('hideMarksBtn').addEventListener('click', () => {
     state.hideMarks = !state.hideMarks;

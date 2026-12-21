@@ -2,9 +2,10 @@
 /* ============================================================
  * patch-android.mjs — CI 帮手：把 config/android/ 的原生插件注入
  * 刚 `cap add android` 生成的 android/ 工程（幂等，可重复执行）
- * 1. 拷贝 ApkInstallerPlugin.java / MainActivity.java
+ * 1. 拷贝 ApkInstallerPlugin.java / OfflineStorePlugin.java / AudioControlPlugin.java /
+ *    MediaPlaybackService.java / MainActivity.java
  * 2. 拷贝 file_paths.xml（FileProvider 路径）
- * 3. AndroidManifest.xml 幂等插入 REQUEST_INSTALL_PACKAGES + queries + provider
+ * 3. AndroidManifest.xml 幂等插入 REQUEST_INSTALL_PACKAGES + 听书前台服务权限 + queries + provider + service
  * ============================================================ */
 import { cpSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -24,8 +25,10 @@ const javaDir = join(ANDROID, "app", "src", "main", "java", "com", "allday", "bi
 mkdirSync(javaDir, { recursive: true });
 cpSync(join(SRC, "ApkInstallerPlugin.java"), join(javaDir, "ApkInstallerPlugin.java"));
 cpSync(join(SRC, "OfflineStorePlugin.java"), join(javaDir, "OfflineStorePlugin.java"));
+cpSync(join(SRC, "AudioControlPlugin.java"), join(javaDir, "AudioControlPlugin.java"));
+cpSync(join(SRC, "MediaPlaybackService.java"), join(javaDir, "MediaPlaybackService.java"));
 cpSync(join(SRC, "MainActivity.java"), join(javaDir, "MainActivity.java"));
-console.log("✓ ApkInstallerPlugin.java / OfflineStorePlugin.java / MainActivity.java");
+console.log("✓ ApkInstallerPlugin.java / OfflineStorePlugin.java / AudioControlPlugin.java / MediaPlaybackService.java / MainActivity.java");
 
 /* 2. file_paths.xml → app/src/main/res/xml/ */
 const xmlDir = join(ANDROID, "app", "src", "main", "res", "xml");
@@ -36,6 +39,15 @@ console.log("✓ file_paths.xml");
 /* 3. AndroidManifest.xml：权限 + queries + FileProvider（幂等） */
 const manifestPath = join(ANDROID, "app", "src", "main", "AndroidManifest.xml");
 let manifest = readFileSync(manifestPath, "utf8");const PERMISSION = '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />';
+// 听书系统级播放（2026-12-21）：前台服务 + 唤醒锁 + 通知（Android 13+）
+const AUDIO_PERMISSIONS = `    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`;
+const AUDIO_SERVICE = `    <service
+        android:name="com.allday.biblestudy.MediaPlaybackService"
+        android:exported="false"
+        android:foregroundServiceType="mediaPlayback" />`;
 const QUERIES = `    <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -60,6 +72,12 @@ const insertBefore = (text, anchor, block) => {
 if (!manifest.includes("REQUEST_INSTALL_PACKAGES")) {
   manifest = manifest.replace("</manifest>", PERMISSION + "\n</manifest>");
 }
+if (!manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK")) {
+  manifest = manifest.replace("</manifest>", AUDIO_PERMISSIONS + "\n</manifest>");
+}
+if (!manifest.includes("MediaPlaybackService")) {
+  manifest = manifest.replace("</application>", AUDIO_SERVICE + "\n    </application>");
+}
 if (!manifest.includes("<queries>")) {
   manifest = insertBefore(manifest, "<application", QUERIES + "\n");
 }
@@ -71,7 +89,7 @@ if (!HAS_PROVIDER && !manifest.includes("com.allday.biblestudy.fileprovider")) {
   manifest = manifest.replace("</application>", PROVIDER + "\n    </application>");
 }
 writeFileSync(manifestPath, manifest);
-console.log("✓ AndroidManifest.xml（权限/queries/provider）");
+console.log("✓ AndroidManifest.xml（权限/queries/provider/听书前台服务）");
 
 /* 4. 固定 debug 签名：改写 app/build.gradle 的 signingConfigs.debug，
      指向仓库内 keystore（绝对路径 + 显式密码，幂等）——CI 每次全新 runner，

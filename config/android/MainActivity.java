@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ApkInstallerPlugin.class);
         registerPlugin(OfflineStorePlugin.class);
+        registerPlugin(AudioControlPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
