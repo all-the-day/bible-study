@@ -203,47 +203,46 @@ def main():
         "rev": rev_of([f["path"] for f in base_files]), "files": base_files,
     })
 
-    # ---------- 1. 经文按书卷（bible/ 已缩 gzip；未生成时退回原文件） ----------
+    # ---------- 1. 圣经经文（合并大类：全部 66 卷的 4 个 gz 小包 → 1 个包） ----------
     made = build_bible_split(books)
-    if True:
-        # 生成的离线子文件压成 gz
-        for k in list(made.keys()):
-            size, rel = made[k]
-            # 重新压成 gz 并删原文件
-            rawp = DATA / rel
-            gzp = OFFLINE_DIR / "bible" / (rawp.name + ".gz")
-            with gzip.open(gzp, "wb", compresslevel=9) as f:
-                f.write(rawp.read_bytes())
-            made[k] = (gzp.stat().st_size, "offline/bible/" + rawp.name + ".gz")
-            rawp.unlink(missing_ok=True)
-        for b in books:
-            files = []
-            for kind in BIBLE_KINDS:
-                size, rel = made[(b["acronym"], kind)]
-                files.append({"path": rel, "size": size})
-            packs.append({
-                "id": f"bible:{b['acronym']}", "type": "bible", "group": "经文",
-                "title": f"{b['name']}（经文与注解）", "book": b["index"], "acronym": b["acronym"],
-                "rev": rev_of([f["path"] for f in files]), "files": files,
-            })
+    for k in list(made.keys()):
+        size, rel = made[k]
+        rawp = DATA / rel
+        gzp = OFFLINE_DIR / "bible" / (rawp.name + ".gz")
+        with gzip.open(gzp, "wb", compresslevel=9) as f:
+            f.write(rawp.read_bytes())
+        made[k] = (gzp.stat().st_size, "offline/bible/" + rawp.name + ".gz")
+        rawp.unlink(missing_ok=True)
+    bible_files = []
+    for b in books:
+        for kind in BIBLE_KINDS:
+            size, rel = made[(b["acronym"], kind)]
+            bible_files.append({"path": rel, "size": size})
+    packs.append({
+        "id": "bible", "type": "bible", "group": "圣经",
+        "title": "整本圣经（66 卷：经文 / 注解 / 串珠 / 纲目）",
+        "rev": rev_of([f["path"] for f in bible_files]), "files": bible_files,
+    })
 
-    # ---------- 2. 生命读经按卷（gzip） ----------
+    # ---------- 2. 生命读经（合并大类：全部 66 卷 → 1 个包） ----------
+    lr_files = []
     if (DATA / "lifereading").exists():
         for b in books:
             rel = f"lifereading/{b['acronym']}.json"
             if not (DATA / rel).exists():
                 continue
             r, sz = gz_rel(rel)
-            packs.append({
-                "id": f"lifereading:{b['acronym']}", "type": "lifereading", "group": "生命读经",
-                "title": f"{b['name']}（生命读经）", "book": b["index"], "acronym": b["acronym"],
-                "rev": rev_of([rel]), "files": [{"path": r, "size": sz}],
-            })
+            lr_files.append({"path": r, "size": sz})
+    if lr_files:
+        packs.append({
+            "id": "lifereading", "type": "lifereading", "group": "生命读经",
+            "title": "生命读经（全部书卷）",
+            "rev": rev_of([f["path"] for f in lr_files]), "files": lr_files,
+        })
 
-    # ---------- 3. 书报按辑（每辑一包；2026-12-20 改为按辑，大系列也能离线） ----------
-    # 书报数据本来就是按辑存独立 JSON（{sid}-{v}.json），每辑一包天然适合下载：
-    # 单包小（避免一次性几十 MB 大包 + Cache Storage 大对象）、失败可单辑重试、
-    # 用户可按需某辑。包 id = books:{sid}:{vol}（如 books:ni:1）。单辑仍守 CF 25MB 单文件限。
+    # ---------- 3. 书报（合并大类：全部系列/辑 → 1 个包） ----------
+    # 每个 gz 仍按辑存（{sid}-{v}.json.gz），打包时合并成一个「书报」包；单文件仍守 CF 25MB 限。
+    books_files = []
     if bidx_path.exists():
         idx = read_json(bidx_path)
         for s2 in idx.get("series", []):
@@ -253,17 +252,20 @@ def main():
                 if not (DATA / rel).exists():
                     continue
                 rp = DATA / rel
-                r, sz = gz_rel(rel)
                 if rp.stat().st_size > 25 * 1024 * 1024:
-                    print(f"  跳过书报离线包 books:{sid}:{v}（原始 {rp.stat().st_size/1048576:.1f}MB > CF 25MB 单文件限）")
+                    print(f"  跳过书报离线文件 books/{sid}-{v}.json（原始 {rp.stat().st_size/1048576:.1f}MB > CF 25MB 单文件限）")
                     continue
-                packs.append({
-                    "id": f"books:{sid}:{v}", "type": "books", "group": "书报",
-                    "title": f"{s2.get('name', sid)} · 第{v}辑", "series": sid, "volume": v,
-                    "rev": rev_of([rel]), "files": [{"path": r, "size": sz}],
-                })
+                r, sz = gz_rel(rel)
+                books_files.append({"path": r, "size": sz})
+    if books_files:
+        packs.append({
+            "id": "books", "type": "books", "group": "书报",
+            "title": "书报（全部系列）",
+            "rev": rev_of([f["path"] for f in books_files]), "files": books_files,
+        })
 
-    # ---------- 4. 听抄按期（index 已在 base；这里每期一个包） ----------
+    # ---------- 4. 听抄（合并大类：全部期 → 1 个包） ----------
+    morning_files = []
     mdir = DATA / "morning"
     if (mdir / "index.json").exists():
         midx = read_json(mdir / "index.json")
@@ -272,14 +274,13 @@ def main():
             if not (DATA / rel).exists():
                 continue
             r, sz = gz_rel(rel)
-            packs.append({
-                "id": f"morning:{t['id']}", "type": "morning", "group": "听抄",
-                "title": t.get("title") or t.get("subtitle") or t["id"], "period": t["id"],
-                "rev": rev_of([rel]), "files": [{"path": r, "size": sz}],
-            })
-
-    # ---------- 5. 听书（只有元数据；音频在 OSS） ----------
-    # 听书元数据已并入 base（目录/搜索需要）；音频本体在 OSS，不在离线包内。
+            morning_files.append({"path": r, "size": sz})
+    if morning_files:
+        packs.append({
+            "id": "morning", "type": "morning", "group": "听抄",
+            "title": "听抄（全部期）",
+            "rev": rev_of([f["path"] for f in morning_files]), "files": morning_files,
+        })
 
     manifest = {
         "version": 1,

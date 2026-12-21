@@ -236,6 +236,10 @@ function openThemePicker() {
 /* ── 用户语言版本记录（单一来源）：① 使用帮助弹窗「最近更新」；② 更新弹窗「本次更新」。
    纪律：只记用户可见变化、不记 chore/内部改动；用户可见功能发布时在顶部补一行（AGENTS.md 发版流程）。 ── */
 const CHANGELOG = [
+  { v: '1.0.88', date: '2026-12-21', items: [
+    '离线数据下载改成按大类：离线数据页现在只有 5 项——圣经、生命读经、书报、听抄、目录与检索数据（基础包），不再按书卷/按辑列出上百个包',
+    '下载任意大类时如果还没下基础包，会先自动把它带上',
+  ] },
   { v: '1.0.87', date: '2026-12-21', items: [
     '生命读经里没有编号的短标题（如「丰丰富富的在悟性上有充分的确信」）现在能识别成小标题，右栏纲目也有，点纲目能定位',
     '修复在抽屉里切换生命读经书卷或听抄期数时，正文区被「加载中」转圈顶掉、要再点一次才恢复的问题',
@@ -1620,7 +1624,7 @@ async function renderOfflinePage() {
     return;
   }
   // 按类型分组：基础 / 经文 / 生命读经 / 书报 / 听抄
-  const order = ['基础', '经文', '生命读经', '书报', '听抄'];
+  const order = ['基础', '圣经', '生命读经', '书报', '听抄'];
   const groups = {};
   packs.forEach(p => { const g = p.group || '其他'; (groups[g] = groups[g] || []).push(p); });
   const installed = off.list ? off.list() : [];
@@ -1742,6 +1746,11 @@ async function downloadOfflinePack(id, isUpdate) {
   if (state.offlineDownloading[id]) return;
   const pack = (state.offlineManifest || []).find(p => p.id === id);
   if (!pack) { showToast('找不到该数据包', 'offline'); return; }
+  // 基础包（目录/检索，必需）未装时，下载任意大类包先带下 base（省用户一次点击）
+  if (id !== 'base' && !off.status('base')) {
+    const basePack = (state.offlineManifest || []).find(p => p.id === 'base');
+    if (basePack) await downloadOfflinePack('base', false).catch(() => null);
+  }
   state.offlineDownloading[id] = true;
   state.offlineProg[id] = { done: 0, total: (pack.files || []).length, got: 0, totalBytes: 0, name: '' };
   if (state.screen === 'offline') renderOfflinePage();
@@ -1772,36 +1781,36 @@ function clearAppCacheForPack(pack) {
     state.personsData = null; state.lrTitleIndex = null; state.seriesMetaCache = null;
     state.bookSeriesIndex = null; state.bookNumbers = null; state.bookCatalog = null;
     state.topicData = {}; state.morningIndex = null; state.audioIndex = null;
-  } else if (id.startsWith('bible:')) {
-    const acr = id.slice(6);
-    if (state.verseLoaded) delete state.verseLoaded[acr];
-    // 从合并后的 bibleText 里去掉该卷键（否则按卷加载判断会认为还在）
-    // 完整四件套加载过（verseWholeLoaded）时也要重置：否则 ensureBibleData 直接 return 不重载该卷。
-    const isMine = (k) => k.startsWith(acr) && /^\d/.test(k.slice(acr.length));
-    for (const dict of [state.bibleText, state.bibleNotes, state.bibleXrefs, state.outlines]) {
-      if (dict) for (const k of Object.keys(dict)) if (isMine(k)) delete dict[k];
-    }
-    if (state.verseWholeLoaded) state.verseWholeLoaded = false;
-    state.verseSearchIndex = null; state.noteSearchIndex = null; _chapterVersesMap = null;
-  } else if (id.startsWith('lifereading:')) {
-    const acr = id.slice(11);
-    const b = (state.books || []).find(x => x.acronym === acr);
-    if (b) { delete state.lrVolumes[b.index]; if (state.lifereading && state.lifereading.bookIndex === b.index) state.lifereading = null; }
-  } else if (id.startsWith('books:')) {
-    // 按辑包 id: books:<series>:<vol>（2026-12-20 起）；旧格式 books:<series> 兼容
-    const parts = id.split(':');
-    const sid = parts[1];
-    const vol = parts[2] ? +parts[2] : null;
-    if (vol) {
-      if (state.bookVolumes[sid]) delete state.bookVolumes[sid][vol];
+  } else if (id === 'bible' || id.startsWith('bible:')) {
+    // 大类包 bible（66 卷合并）；bible:<卷> 为旧包 id 兼容
+    if (id === 'bible') {
+      state.verseLoaded = null;
+      state.bibleText = null; state.bibleNotes = null; state.bibleXrefs = null; state.outlines = null;
+      state.verseWholeLoaded = false;
     } else {
-      delete state.bookVolumes[sid];
+      const acr = id.slice(6);
+      if (state.verseLoaded) delete state.verseLoaded[acr];
+      // 从合并后的 bibleText 里去掉该卷键（否则按卷加载判断会认为还在）
+      // 完整四件套加载过（verseWholeLoaded）时也要重置：否则 ensureBibleData 直接 return 不重载该卷。
+      const isMine = (k) => k.startsWith(acr) && /^\d/.test(k.slice(acr.length));
+      for (const dict of [state.bibleText, state.bibleNotes, state.bibleXrefs, state.outlines]) {
+        if (dict) for (const k of Object.keys(dict)) if (isMine(k)) delete dict[k];
+      }
+      if (state.verseWholeLoaded) state.verseWholeLoaded = false;
     }
-    if (state.bookSeries === sid) { state.bookMeta = null; state.bookMetaSeries = null; }
-    if (state.seriesMetaCache) delete state.seriesMetaCache[sid];
-  } else if (id.startsWith('morning:')) {
-    const pid = id.slice(8);
-    delete state.morningData[pid];
+    state.verseSearchIndex = null; state.noteSearchIndex = null; _chapterVersesMap = null;
+  } else if (id === 'lifereading' || id.startsWith('lifereading:')) {
+    // 大类包 lifereading（全部书卷）；lifereading:<卷> 为旧包 id 兼容
+    state.lrVolumes = {};
+    state.lifereading = null;
+  } else if (id === 'books' || id.startsWith('books:')) {
+    // 大类包 books（全部系列/辑）；books:<series>[:<vol>] 为旧包 id 兼容
+    state.bookVolumes = {};
+    state.bookMeta = null; state.bookMetaSeries = null;
+    if (state.seriesMetaCache) state.seriesMetaCache = {};   // 系列元数据来自 base 包而非 books 包，不动亦可
+  } else if (id === 'morning' || id.startsWith('morning:')) {
+    // 大类包 morning（全部期）；morning:<期> 为旧包 id 兼容
+    state.morningData = {};
   } else if (id === 'audio') {
     state.audioIndex = null; state.audioData = {};
   }
