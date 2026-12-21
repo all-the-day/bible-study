@@ -1077,8 +1077,20 @@ function initOffline() {
   if (!BO) return Promise.resolve(null);
   const native = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.OfflineStore) || null;
   try {
-    // 没有原生 OfflineStore 插件（旧 APK）→ 退回 web 后端（WebView Cache Storage 也可用）
-    state.offline = BO.makeOffline({ backend: native ? 'apk' : 'web', native });
+    // 没有原生 OfflineStore 插件（旧 APK）→ 退回 web 后端（WebView Cache Storage 也可用）。
+    // APK WebView 的 origin 是 https://localhost，data/offline/*.gz 并不在 APK 内置资源里
+    // （APK 只带 offline.json 清单）→ 下载 URL 必须指到远程生产站点（同 shareUrl 的站点选择：
+    // 本地预览/生产 pages.dev 用当前 origin；APK 用 SHARE_SITE 生产域名）。
+    const offlineBase = (() => {
+      try {
+        if (native && location.protocol === 'https:' && location.hostname === 'localhost') {
+          // APK WebView：用远程站点（相对路径会被 WebView 解析成 https://localhost/... → 404）
+          return SHARE_SITE + 'data/';
+        }
+      } catch (e) { /* 忽略 */ }
+      return 'data/';
+    })();
+    state.offline = BO.makeOffline({ backend: native ? 'apk' : 'web', native, base: offlineBase });
   } catch (e) {
     state.offline = null;
     return Promise.resolve(null);

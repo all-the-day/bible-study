@@ -44,10 +44,13 @@ function makeOffline(opts) {
 
   // URL 里的中文/特殊字符可能被百分号编码（Cache Storage 的 key.url 就是编码后的）：
   // 统一解码一次，让「清单里的原始路径」与「URL 里的编码路径」对得上。
+  // base 可能是相对（'data/'）也可能是绝对 URL（APK 用远程站点 'https://study.duoban.xyz/data/'）：
+  // 逻辑路径只剥相对 'data/'（绝对 URL 的 pathname 在 fetchOffline 里另行剥 base 前缀）
+  const relBase = base.startsWith('http') ? 'data/' : base;
   const rel = (path) => {
     let p = String(path || '').replace(/^\.?\//, '');
     p = decodeUriSafe(p);
-    return p.startsWith(base) ? p.slice(base.length) : p;
+    return p.startsWith(relBase) ? p.slice(relBase.length) : p;
   };
   // 逻辑路径：去 data/ 前缀 + 去 offline/ 前缀（gz 包都落在 data/offline/ 下）+ 去 .gz 后缀。
   // 压缩包文件（.gz）与原始未压缩文件是「同一份数据的两个名字」：

@@ -173,6 +173,17 @@ async function testWeb() {
   assert.strictEqual(JSON.parse(await of4.decodeText('offline/books/ni-3.json.gz')).chapters[0].content, 'z');
 }
 
+function testBaseAbs() {
+  // base 绝对 URL（APK 远程站点场景）：下载 URL 应为 https://study.duoban.xyz/data/offline/...
+  const seen = [];
+  const fakeFetch = async (url) => { seen.push(String(url)); return { ok: true, status: 200, async text() { return JSON.stringify({ a: 1 }); }, async arrayBuffer() { return new TextEncoder().encode(JSON.stringify({ a: 1 })).buffer; } }; };
+  const store = { readMeta: async () => ({}), writeMeta: async () => {}, listPresent: async () => ({}), get: async () => null, put: async () => {}, prune: async () => {}, remove: async () => {}, removeOne: async () => {} };
+  const of = makeOffline({ backend: 'web', store, fetch: fakeFetch, base: 'https://study.duoban.xyz/data/', storage: fakeStorage() });
+  return of.init().then(() => of.download({ id: 't', type: 'x', rev: '1', files: ['offline/a.json'] })).then(() => {
+    assert.ok(seen[0] === 'https://study.duoban.xyz/data/offline/a.json', '绝对 base 拼 URL: ' + seen[0]);
+  });
+}
+
 async function testApk() {
   const fs = new Map();
   // 模拟 Java OfflineStorePlugin 的真实返回契约：
@@ -232,6 +243,8 @@ async function testApk() {
   try {
     await testWeb();
     console.log('✓ web 后端');
+    await testBaseAbs();
+    console.log('✓ 绝对 base（APK 远程站点下载）');
     await testApk();
     console.log('✓ apk 后端');
     console.log('offline-test 全部通过');
