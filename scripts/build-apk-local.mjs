@@ -82,7 +82,7 @@ function prepareWww() {
   // 数据：与 build-apk.yml 的下载清单同集合（从本地 data/ 拷）
   const wd = join(WWW, "data");
   mkdirSync(wd, { recursive: true });
-  for (const f of ["books.json", "bible-text.json", "bible-notes.json", "bible-xrefs.json", "bible-outlines.json", "lr-titles.json", "persons.json", "offline.json"]) {
+  for (const f of ["books.json", "bible-text.json", "bible-notes.json", "bible-xrefs.json", "bible-outlines.json", "lr-titles.json", "persons.json", "offline.json", "announcements.json"]) {
     if (!existsSync(join(DATA, f))) { console.error(`✗ data/${f} 缺失（先跑导出脚本）`); process.exit(1); }
     cpSync(join(DATA, f), join(wd, f));
   }

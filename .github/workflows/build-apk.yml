@@ -102,7 +102,10 @@ jobs:
           done
           # 离线包清单（2026-12-20 手动离线下载）：只有清单（~57KB），gz 包数据运行时按需下载，APK 不带 97MB
           $CURL "$BASE/offline.json" -o "www/data/offline.json"
-          check_json "www/data/offline.json" 
+          check_json "www/data/offline.json"
+          # 全局轻提示公告：在线拉取失败时使用本地缓存；APK 里也带一份首次启动可用
+          $CURL "$BASE/announcements.json" -o "www/data/announcements.json"
+          check_json "www/data/announcements.json"
           # 专题（记录块）：每个专题一个数据文件（REGISTRY 新增专题时同步加这里）
           mkdir -p www/data/topics
           for tid in vitality8; do

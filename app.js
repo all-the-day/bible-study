@@ -33,6 +33,8 @@ const LS_TOPIC_NOTES = 'bible-study.topicNotes';     // 旧版（1.0.59）专题
 const LS_LAST_MARK = 'bible-study.lastMark';         // 最近使用的标注色（评审 F8，纯本地）
 const LS_READ_POS = 'bible-study.readPos';           // 各模块最后读到的位置 {module:{u,k,d,t}}（纯本地，不入云同步）
 const LS_AUDIO_LAST = 'bible-study.audioLast';       // {collection, lecture, track, time} 听书断点（纯本地，不进云同步）
+const LS_NOTICE_STATE = 'bible-study.noticeState';   // {skippedUpdateVersion, dismissedAnnouncements[]} 全局轻提示状态（纯本地）
+const LS_ANNOUNCEMENTS_CACHE = 'bible-study.announcementsCache'; // data/announcements.json 最近成功拉取副本
 // 阅读排版取值约束（必须在 state 初始化前声明：state.typography 依赖 normalizeTypo 读取这两个常量）
 const TYPO_DEFAULTS = { scale: 1, lh: 2, font: 'sans' };
 const TYPO_RANGE = { scale: [0.85, 2], lh: [1.5, 2.4] };   // 字号上限 2.0：满足 WCAG 1.4.4「文字可放大 200%」
@@ -154,6 +156,8 @@ const state = {
   offlineDownloading: {}, // {packId: true} 在途
   audioBuffering: false,     // <audio> waiting 中（卡片内显示「缓冲中…」）
   audioError: false,         // 当前源加载失败（卡片内显示重试，按钮回 ▶）
+  notice: null,              // 当前顶部轻提示：{kind,key,text,actionLabel,action,onDismiss,seconds}
+  notices: [],               // 公告列表（最近一次成功拉取的 data/announcements.json）
 };
 
 /* 合集注册表（数据驱动）：首页块列表，点击 = 直接进入对应阅读器模块。
@@ -1380,6 +1384,7 @@ async function init() {
   if (Sync) Sync.onStatus(updateSyncStatus);
   updateSyncStatus();
   syncFromRemote();
+  primeGlobalNotice();   // 已有缓存公告时提前顶栏轻提示，随后在线刷新公告列表
   // 冷启动同步状态 toast（延迟等 pullAll 出结果）
   setTimeout(showStartupSyncToast, 2500);
   // 启动数据（经文四件套 + 上次位置卷生命读经）首屏可见加载：splash 显示字节级进度，
@@ -1463,8 +1468,10 @@ async function init() {
   splashHide();   // 启动数据全部就绪，放行首页
   initRoute();      // 深链：带 hash 冷启动直接就位（无 hash = 首页；非法 hash 净化回首页）
   initNativeBack(); // APK：接管 Android 返回键（仅原生生效，浏览器为 no-op）
-  // 更新检查：APK 端启动 ~3s 静默检查（本地浏览器跳过）；详见 update.js
-  if (window.Update) window.Update.check().catch(() => {});
+  // 启动后异步刷新公告，不阻塞首屏；结果未到时缓存优先。
+  loadAnnouncements().catch(() => {});
+  // 更新检查：APK 端启动 ~3s 静默检查（网页版跳过，避免打满 GitHub 配额）；详见 update.js
+  scheduleUpdateCheck();
 }
 
 /* ============ 首页 + 合集块 ============ */
@@ -10324,6 +10331,176 @@ function escapeHtml(s) {
     .replace(/'/g, '&#39;');
 }
 
+/* ============ 全局轻提示（版本更新 / 公告） ============ */
+let _noticeTimer = null;
+let _latestAnnouncements = [];
+
+function noticeState() {
+  const raw = load(LS_NOTICE_STATE, {}) || {};
+  return {
+    skippedUpdateVersion: typeof raw.skippedUpdateVersion === 'string' ? raw.skippedUpdateVersion : '',
+    dismissedAnnouncements: Array.isArray(raw.dismissedAnnouncements) ? raw.dismissedAnnouncements.filter(x => typeof x === 'string') : [],
+  };
+}
+
+function saveNoticeState(next) {
+  const cur = noticeState();
+  const merged = {
+    skippedUpdateVersion: next && 'skippedUpdateVersion' in next ? next.skippedUpdateVersion : cur.skippedUpdateVersion,
+    dismissedAnnouncements: next && 'dismissedAnnouncements' in next ? next.dismissedAnnouncements : cur.dismissedAnnouncements,
+  };
+  save(LS_NOTICE_STATE, merged);
+}
+
+function announcementsCache() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_ANNOUNCEMENTS_CACHE) || 'null');
+    return v && typeof v === 'object' ? v : null;
+  } catch (e) { return null; }
+}
+
+function announcementActive(a, now) {
+  if (!a || typeof a !== 'object' || !a.id || !a.title) return false;
+  const t = now || Date.now();
+  const pub = Date.parse(a.publishedAt || '');
+  const exp = Date.parse(a.expiresAt || '');
+  if (Number.isFinite(pub) && pub > t) return false;
+  if (Number.isFinite(exp) && exp <= t) return false;
+  return true;
+}
+
+function latestAnnouncement() {
+  const st = noticeState();
+  const dismissed = new Set(st.dismissedAnnouncements);
+  return (_latestAnnouncements || []).filter(a => announcementActive(a) && !dismissed.has(a.id))
+    .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))[0] || null;
+}
+
+function noticeActionAllowed(action) {
+  if (!action || action.kind !== 'route' || typeof action.value !== 'string') return false;
+  return /^#\/(?:offline|topic\/vitality8|bible\/\d+\/\d+|lr\/\d+\/\d+|book\/[a-z0-9_-]+\/\d+\/\d+\/\d+|morning\/[^/]+\/\d+|audio\/[a-z0-9_-]+\/\d+)$/i.test(action.value);
+}
+
+function openNoticeAction(action) {
+  if (!noticeActionAllowed(action)) return;
+  location.hash = action.value;
+}
+
+function closeGlobalNotice(persist) {
+  const box = $('globalNotice');
+  const current = state.notice;
+  clearTimeout(_noticeTimer);
+  _noticeTimer = null;
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+  state.notice = null;
+  if (persist && current && current.onDismiss) current.onDismiss();
+  if (!state.notice) { const nextA = latestAnnouncement(); if (nextA) showAnnouncementNotice(nextA); }
+}
+
+function noticeKeyOf(a) { return a && a.id ? 'announcement:' + a.id : ''; }
+
+function renderGlobalNotice() {
+  const box = $('globalNotice');
+  if (!box) return;
+  const cur = state.notice;
+  if (!cur) { box.hidden = true; box.innerHTML = ''; return; }
+  box.innerHTML = `<span class="global-notice-text">${escapeHtml(cur.text)}</span>` +
+    (cur.actionLabel ? '<button type="button" class="global-notice-action" data-notice-action></button>' : '') +
+    '<button type="button" class="global-notice-close" data-notice-close aria-label="关闭提示">×</button>';
+  const text = box.querySelector('.global-notice-text');
+  const action = box.querySelector('[data-notice-action]');
+  if (text) text.textContent = cur.text;
+  if (action) {
+    action.textContent = cur.actionLabel;
+    action.addEventListener('click', () => {
+      const a = state.notice;
+      closeGlobalNotice(false);
+      if (a && a.onAction) a.onAction();
+    });
+  }
+  const close = box.querySelector('[data-notice-close]');
+  if (close) close.addEventListener('click', () => closeGlobalNotice(true));
+  box.hidden = false;
+  clearTimeout(_noticeTimer);
+  _noticeTimer = null;
+  if (cur.seconds > 0) {
+    _noticeTimer = setTimeout(() => { if (state.notice && state.notice.key === cur.key) closeGlobalNotice(false); }, cur.seconds);
+  }
+}
+
+function showGlobalNotice(notice, force) {
+  const cur = state.notice;
+  if (cur && cur.key === notice.key && !force) return;
+  state.notice = notice;
+  renderGlobalNotice();
+}
+
+function showUpdateNotice(info) {
+  if (!info || !info.hasUpdate || !info.latest || !info.latest.version) return;
+  const v = String(info.latest.version);
+  if (noticeState().skippedUpdateVersion === v) return;
+  showGlobalNotice({
+    kind: 'update', key: 'update:' + v, text: `发现新版本 v${v}`,
+    actionLabel: '查看', seconds: 15000,
+    onAction: () => { saveNoticeState({ skippedUpdateVersion: v }); openUpdateModal({ info }); },
+    onDismiss: () => saveNoticeState({ skippedUpdateVersion: v }),
+  });
+}
+
+function announcementNoticeRecord(a) {
+  return {
+    kind: 'announcement', key: noticeKeyOf(a), text: a.title,
+    actionLabel: '查看', seconds: 15000,
+    onAction: () => {
+      const st = noticeState();
+      if (!st.dismissedAnnouncements.includes(a.id)) saveNoticeState({ dismissedAnnouncements: [...st.dismissedAnnouncements, a.id] });
+      openAnnouncementModal(a);
+    },
+    onDismiss: () => {
+      const st = noticeState();
+      if (!st.dismissedAnnouncements.includes(a.id)) saveNoticeState({ dismissedAnnouncements: [...st.dismissedAnnouncements, a.id] });
+    },
+  };
+}
+
+function showAnnouncementNotice(a) {
+  if (!a) return;
+  const cur = state.notice;
+  if (cur && cur.kind === 'update') return;   // 更新提示优先，公告等提示条空闲再显示
+  showGlobalNotice(announcementNoticeRecord(a), true);
+}
+
+function openAnnouncementModal(a) {
+  const body = `<div class="announcement-body">${escapeHtml(a.body || '')}</div>` +
+    (noticeActionAllowed(a.action) ? `<div class="popup-actions"><button class="popup-btn primary" id="announcementGo">${escapeHtml(a.action.label || '查看')}</button></div>` : '');
+  openPopup(a.title || '公告', body);
+  const go = $('announcementGo');
+  if (go) go.addEventListener('click', () => { closePopupAll(); openNoticeAction(a.action); });
+}
+
+async function loadAnnouncements() {
+  const cached = announcementsCache();
+  if (cached && Array.isArray(cached.announcements)) _latestAnnouncements = cached.announcements;
+  try {
+    const data = await fetchJSON('data/announcements.json', 10000);
+    const list = data && Array.isArray(data.announcements) ? data.announcements : [];
+    _latestAnnouncements = list;
+    if (list.length || (data && Array.isArray(data.announcements))) save(LS_ANNOUNCEMENTS_CACHE, { announcements: list });
+  } catch (e) { /* 离线或清单未部署：使用缓存；没有缓存就静默 */ }
+  state.notices = _latestAnnouncements;
+  const a = latestAnnouncement();
+  if (!a) {
+    if (state.notice && state.notice.kind === 'announcement') closeGlobalNotice(false);
+    return;
+  }
+  showAnnouncementNotice(a);
+}
+
+function primeGlobalNotice() {
+  const a = latestAnnouncement();
+  if (a) showAnnouncementNotice(a);
+}
+
 /* ============ 检查更新（update.js） ============ */
 let _updateInfo = null; // 最近一次 check 结果：null=未知/失败，{latest, current, hasUpdate}
 
@@ -10338,7 +10515,42 @@ function closeUpdateModal() {
   lockScroll(false);
 }
 
-function openUpdateModal() {
+function renderUpdateModalResult(res) {
+  const status = $('updateStatus');
+  const body = $('updateBody');
+  const action = $('updateAction');
+  _updateInfo = res;
+  updateSettingsBadge();
+  if (!res) {
+    status.textContent = '检查失败';
+    body.innerHTML = '无法连接更新服务，请检查网络后重试。';
+    return;
+  }
+  const { latest, current, hasUpdate } = res;
+  if (!hasUpdate) {
+    status.textContent = `已是最新版本 v${current}`;
+    return;
+  }
+  status.textContent = `发现新版本 v${latest.version}（当前 v${current}）`;
+  // 「本次更新」：CHANGELOG 用户语言条目（跨版本累计——本地版本之后的全部条目）；
+  // 本地过老（不在记录里）时全量展示；本地已是记录最新时回退原始提交信息（更新记录还没补的窗口期）
+  const pending = changelogSince(current);
+  if (pending.length) {
+    body.innerHTML = '<div class="upd-ch">本次更新</div>' +
+      pending.map(e => e.items.map(i => `<div class="upd-ch-item">${escapeHtml(i)}</div>`).join('')).join('');
+  } else {
+    body.innerHTML = escapeHtml(latest.body ? latest.body.slice(0, 500) : '');
+  }
+  const helpBtn = $('updateHelp');
+  if (helpBtn) helpBtn.hidden = false;
+  if (!window.BibleStudyUpdate.isNative()) {
+    body.innerHTML += '<div class="upd-note">网页版内容会自动更新，刷新页面即可；如需安装 APK 请点下方按钮前往 Releases 下载。</div>';
+    action.textContent = '前往 Releases';
+  }
+  action.hidden = false;
+}
+
+function openUpdateModal(opts) {
   const modal = $('updateModal');
   const status = $('updateStatus');
   const body = $('updateBody');
@@ -10358,37 +10570,9 @@ function openUpdateModal() {
   action.disabled = false;
   $('updateHelp').hidden = true;
 
-  window.BibleStudyUpdate.check().then((res) => {
-    _updateInfo = res;
-    updateSettingsBadge();
-    if (!res) {
-      status.textContent = '检查失败';
-      body.innerHTML = '无法连接更新服务，请检查网络后重试。';
-      return;
-    }
-    const { latest, current, hasUpdate } = res;
-    if (!hasUpdate) {
-      status.textContent = `已是最新版本 v${current}`;
-      return;
-    }
-    status.textContent = `发现新版本 v${latest.version}（当前 v${current}）`;
-    // 「本次更新」：CHANGELOG 用户语言条目（跨版本累计——本地版本之后的全部条目）；
-    // 本地过老（不在记录里）时全量展示；本地已是记录最新时回退原始提交信息（更新记录还没补的窗口期）
-    const pending = changelogSince(current);
-    if (pending.length) {
-      body.innerHTML = '<div class="upd-ch">本次更新</div>' +
-        pending.map(e => e.items.map(i => `<div class="upd-ch-item">${escapeHtml(i)}</div>`).join('')).join('');
-    } else {
-      body.innerHTML = escapeHtml(latest.body ? latest.body.slice(0, 500) : '');
-    }
-    const helpBtn = $('updateHelp');
-    if (helpBtn) helpBtn.hidden = false;
-    if (!window.BibleStudyUpdate.isNative()) {
-      body.innerHTML += '<div class="upd-note">网页版内容会自动更新，刷新页面即可；如需安装 APK 请点下方按钮前往 Releases 下载。</div>';
-      action.textContent = '前往 Releases';
-    }
-    action.hidden = false;
-  });
+  // 轻提示里点「查看」时复用刚查到的结果，不再重复请求更新接口。
+  if (opts && opts.info) { renderUpdateModalResult(opts.info); return; }
+  window.BibleStudyUpdate.check().then(renderUpdateModalResult);
 }
 
 function startUpdateDownload() {
@@ -10437,18 +10621,20 @@ if ('serviceWorker' in navigator) {
 }
 init();
 
-// 启动后静默检查更新：发现新版给 ⚙️ 加红点，设置弹窗行显示状态
-// 仅原生 APK 执行（反馈 #24）：网页版内容经 SW 自动更新，静默检查只白耗 GitHub API
-// 匿名配额（60 次/小时/IP），多用户同一出口 IP 时被限流；网页版在设置里手动检查即可
-setTimeout(() => {
-  if (!window.BibleStudyUpdate) return;
-  if (!window.BibleStudyUpdate.isNative()) return;
-  window.BibleStudyUpdate.check().then((res) => {
-    _updateInfo = res;
-    updateSettingsBadge();
-    const uv = $('setUpdateVal');
-    if (uv) {
-      uv.textContent = !res ? '检查更新' : (res.hasUpdate ? `新版本 v${res.latest.version}` : '已是最新');
-    }
-  });
-}, 3000);
+/* 启动后静默检查更新：仅原生 APK 执行，避免网页版消耗 GitHub 配额。
+   检查成功后写入设置红点与顶部轻提示；用户跳过同一版本后不再主动弹出。 */
+function scheduleUpdateCheck() {
+  if (!window.BibleStudyUpdate || !window.BibleStudyUpdate.isNative()) return;
+  if (window.BIBLE_SKIP_UPDATE) return;
+  setTimeout(() => {
+    if (!window.BibleStudyUpdate) return;
+    if (window.BIBLE_SKIP_UPDATE) return;
+    window.BibleStudyUpdate.check().then((res) => {
+      _updateInfo = res;
+      updateSettingsBadge();
+      const uv = $('setUpdateVal');
+      if (uv) uv.textContent = !res ? '检查更新' : (res.hasUpdate ? `新版本 v${res.latest.version}` : '已是最新');
+      if (res && res.hasUpdate) showUpdateNotice(res);
+    }).catch(() => {});
+  }, 3000);
+}

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "announcements": [
+    {
+      "id": "2026-12-welcome",
+      "title": "离线数据页已更新",
+      "body": "现在可以在「设置 → 离线数据」按大类下载经文、生命读经、书报与听抄，下载后断网也能阅读。",
+      "publishedAt": "2026-12-20T00:00:00.000Z",
+      "expiresAt": "2027-06-30T23:59:59.000Z",
+      "action": {
+        "label": "查看离线数据",
+        "kind": "route",
+        "value": "#/offline"
+      }
+    }
+  ]
+}
