@@ -787,7 +787,6 @@ function openSettingsModal() {
         <div class="settings-row" id="setOffline">
           <span class="settings-label">离线数据</span>
           <span class="settings-value" id="setOfflineVal">${offlineHomeSub()}</span>
-          <span class="settings-arrow">›</span>
         </div>
         <div class="settings-row" id="setUpdate">
           <span class="settings-label">检查更新</span>
