@@ -1284,6 +1284,7 @@ function splashSetProgress(total, got, fileCount, finished) {
 function splashHide() {
   const s = $('splash');
   if (s) s.classList.add('hidden');
+  armGlobalNoticeTimer();   // 启动遮罩期间不计时，防止慢网 splash 超过 15s 时公告未展示就被记为已读
 }
 
 // 启动关键数据（books.json）加载失败：splash 上显示错误提示 + 重试按钮
@@ -10460,11 +10461,21 @@ function renderGlobalNotice() {
   const close = box.querySelector('[data-notice-close]');
   if (close) close.addEventListener('click', () => closeGlobalNotice(true, true));
   box.hidden = false;
+  armGlobalNoticeTimer();
+}
+
+// 自动收起计时只在 splash 已隐藏（提示真正可见）后启动；
+// 否则慢网首屏加载 >15s 时会在用户看到之前触发 onDismiss、把公告永久记为已读。
+function armGlobalNoticeTimer() {
+  const cur = state.notice;
   clearTimeout(_noticeTimer);
   _noticeTimer = null;
-  if (cur.seconds > 0) {
-    _noticeTimer = setTimeout(() => { if (state.notice && state.notice.key === cur.key) closeGlobalNotice(true, true); }, cur.seconds);
-  }
+  if (!cur || cur.seconds <= 0) return;
+  const splash = $('splash');
+  if (splash && !splash.classList.contains('hidden')) return;
+  _noticeTimer = setTimeout(() => {
+    if (state.notice && state.notice.key === cur.key) closeGlobalNotice(true, true);
+  }, cur.seconds);
 }
 
 function showGlobalNotice(notice, force) {

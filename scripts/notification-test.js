@@ -94,6 +94,23 @@ async function main() {
     });
     check('在线拉取失败时回退本地公告缓存', offlineCache.kind === 'announcement' && offlineCache.text.includes('缓存公告'), JSON.stringify(offlineCache));
 
+    const splashTimer = await page.evaluate(() => {
+      closeGlobalNotice(false);
+      localStorage.setItem('bible-study.noticeState', JSON.stringify({ skippedUpdateVersion: '', dismissedAnnouncements: [] }));
+      const splash = document.querySelector('#splash');
+      splash.classList.remove('hidden');
+      showGlobalNotice({ kind: 'announcement', key: 'announcement:slow-splash', text: '慢网公告', actionLabel: '查看', seconds: 80,
+        onDismiss: () => { const st = noticeState(); st.dismissedAnnouncements.push('slow-splash'); saveNoticeState(st); } });
+      const armedUnderSplash = !!_noticeTimer;
+      splash.classList.add('hidden');
+      splashHide();
+      const armedAfterSplash = !!_noticeTimer;
+      clearTimeout(_noticeTimer); _noticeTimer = null;
+      closeGlobalNotice(false);
+      return { armedUnderSplash, armedAfterSplash };
+    });
+    check('启动遮罩期间不启动公告自动关闭计时', !splashTimer.armedUnderSplash && splashTimer.armedAfterSplash, JSON.stringify(splashTimer));
+
     const mobile = await browser.newPage();
     await mobile.setViewport({ width: 390, height: 844 });
     await mobile.evaluateOnNewDocument(() => { window.BIBLE_SKIP_UPDATE = true; });
