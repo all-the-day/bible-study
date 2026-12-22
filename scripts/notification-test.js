@@ -111,6 +111,22 @@ async function main() {
     });
     check('启动遮罩期间不启动公告自动关闭计时', !splashTimer.armedUnderSplash && splashTimer.armedAfterSplash, JSON.stringify(splashTimer));
 
+    const searchTimer = await page.evaluate(() => {
+      closeGlobalNotice(false);
+      localStorage.setItem('bible-study.noticeState', JSON.stringify({ skippedUpdateVersion: '', dismissedAnnouncements: [] }));
+      showGlobalNotice({ kind: 'announcement', key: 'announcement:search-open', text: '搜索浮层公告', actionLabel: '查看', seconds: 80,
+        onDismiss: () => { const st = noticeState(); st.dismissedAnnouncements.push('search-open'); saveNoticeState(st); } });
+      const before = !!_noticeTimer;
+      openHomeSearch();
+      const underSearch = !!_noticeTimer;
+      closeHomeSearch();
+      const afterClose = !!_noticeTimer;
+      clearTimeout(_noticeTimer); _noticeTimer = null;
+      closeGlobalNotice(false);
+      return { before, underSearch, afterClose };
+    });
+    check('首页搜索浮层隐藏公告时暂停自动收起计时', searchTimer.before && !searchTimer.underSearch && searchTimer.afterClose, JSON.stringify(searchTimer));
+
     const mobile = await browser.newPage();
     await mobile.setViewport({ width: 390, height: 844 });
     await mobile.evaluateOnNewDocument(() => { window.BIBLE_SKIP_UPDATE = true; });

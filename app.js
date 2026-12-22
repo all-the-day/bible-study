@@ -2321,6 +2321,7 @@ function openHomeSearch(sync = true) {
     document.body.classList.add('home-search-open');
     const close = $('homeSearchClose');
     if (close) close.hidden = false;
+    armGlobalNoticeTimer();   // 搜索浮层盖住公告：暂停自动收起计时
   }
   const input = $('homeSearch');
   if (input && document.activeElement !== input) input.focus();
@@ -2333,6 +2334,7 @@ function closeHomeSearch(reset = true, keepRoute = false) {
   document.body.classList.remove('home-search-open');
   const close = $('homeSearchClose');
   if (close) close.hidden = true;
+  armGlobalNoticeTimer();   // 搜索浮层关闭、公告重新可见：恢复计时
   if (reset) {
     const input = $('homeSearch');
     if (input) input.value = '';
@@ -10464,8 +10466,8 @@ function renderGlobalNotice() {
   armGlobalNoticeTimer();
 }
 
-// 自动收起计时只在 splash 已隐藏（提示真正可见）后启动；
-// 否则慢网首屏加载 >15s 时会在用户看到之前触发 onDismiss、把公告永久记为已读。
+// 自动收起计时只在提示真正可见时启动：splash 未隐藏（慢网首屏 >15s）或首页搜索浮层
+// 盖住提示条时都不计时，否则公告会在用户看到之前触发 onDismiss、被永久记为已读。
 function armGlobalNoticeTimer() {
   const cur = state.notice;
   clearTimeout(_noticeTimer);
@@ -10473,6 +10475,7 @@ function armGlobalNoticeTimer() {
   if (!cur || cur.seconds <= 0) return;
   const splash = $('splash');
   if (splash && !splash.classList.contains('hidden')) return;
+  if (document.body.classList.contains('home-search-open')) return;
   _noticeTimer = setTimeout(() => {
     if (state.notice && state.notice.key === cur.key) closeGlobalNotice(true, true);
   }, cur.seconds);
