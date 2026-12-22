@@ -1,9 +1,11 @@
-/* 全局轻提示（版本更新 / 公告）专项：8702
+/* 全局轻提示（版本更新 / 公告）专项：8781
    覆盖：公告加载与可见性、过期/跳过、关闭持久化、更新提示优先与复用、离线缓存、移动端宽检查。
    用法：node scripts/notification-test.js */
+const { spawn } = require('child_process');
 const puppeteer = require('D:/AIWorkSpace/project/bible-reader/node_modules/puppeteer-core');
 const ROOT = require('path').resolve(__dirname, '..');
-const URL = 'http://127.0.0.1:8781/';
+const PORT = 8781;
+const URL = 'http://127.0.0.1:' + PORT + '/';
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 let failed = 0;
 const check = (name, ok, extra) => {
@@ -13,6 +15,8 @@ const check = (name, ok, extra) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
+  const server = spawn('python', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
+  await sleep(1200);
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
   try {
     const page = await browser.newPage();
@@ -103,6 +107,7 @@ async function main() {
     check('无页面 JS 错误', errors.length === 0, errors.join(' | '));
   } finally {
     await browser.close();
+    server.kill();
   }
   console.log(failed ? `\n${failed} 项失败` : '\n全部通过');
   process.exit(failed ? 1 : 0);

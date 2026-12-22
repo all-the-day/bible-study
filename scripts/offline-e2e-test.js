@@ -90,15 +90,24 @@ async function main() {
     await page.setOfflineMode(false);
     check('5. 断网打开离线管理页（本地缓存清单）', offListCards === 5, 'cards=' + offListCards);
 
-    // 6. 删除大类包不报错，卡片变回「下载」
+    // 6. 删除大类包不报错，卡片变回「下载」；删除走真实 UI 回调并清应用内存缓存
     await page.evaluate(async () => { state.offlineManifest = null; await openOfflinePage(); });
     await page.waitForSelector('.offline-card[data-pack="bible"]', { timeout: 8000 });
     const del = await page.evaluate(async () => {
+      state.bibleText = { '创1:1': '旧内存缓存' }; state.verseWholeLoaded = true;
       const before = state.offline.entryCount();
-      await state.offline.remove('bible');
-      return { before, after: state.offline.entryCount(), has: !!state.offline.status('bible') };
+      const btn = document.querySelector('.offline-card[data-pack="bible"] [data-offline-remove]');
+      if (!btn) return { before, after: before, has: true, cache: true, missing: true };
+      btn.click();
+      await new Promise(r => setTimeout(r, 250));
+      const ok = document.querySelector('#cfOk');
+      if (ok) ok.click();
+      await new Promise(r => setTimeout(r, 700));
+      return { before, after: state.offline.entryCount(), has: !!state.offline.status('bible'),
+        cacheCleared: state.bibleText === null && !state.verseWholeLoaded };
     });
     check('6. 删除大类包不报错', del.after === del.before - 1 && !del.has, JSON.stringify(del));
+    check('6b. 删除离线包同步清空应用内存缓存', del.cacheCleared, JSON.stringify(del));
     const cardAfter = await page.evaluate(async () => {
       await renderOfflinePage();
       return document.querySelector('.offline-card[data-pack="bible"] .offline-btn')?.textContent;

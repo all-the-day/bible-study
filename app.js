@@ -240,6 +240,10 @@ function openThemePicker() {
 /* ── 用户语言版本记录（单一来源）：① 使用帮助弹窗「最近更新」；② 更新弹窗「本次更新」。
    纪律：只记用户可见变化、不记 chore/内部改动；用户可见功能发布时在顶部补一行（AGENTS.md 发版流程）。 ── */
 const CHANGELOG = [
+  { v: '1.0.91', date: '2026-12-22', items: [
+    '新增顶部更新轻提示与公告提示：有新版本或公告时显示在顶栏下方，15 秒后自动收起；关掉后同一版本或公告不再反复打扰',
+    '公告可以点「查看」阅读详情，并记录已读状态',
+  ] },
   { v: '1.0.90', date: '2026-12-21', items: [
     '从旧版（按书卷/按辑下载）升级过来的，之前下载的零散数据包会自动清理掉，不占空间',
   ] },
@@ -1592,8 +1596,9 @@ async function ensureOfflineManifest() {
       try { localStorage.setItem(LS_OFFLINE_MANIFEST, JSON.stringify(fresh)); } catch (e) { /* 忽略 */ }
       state.offlineManifest = fresh;
       // 2026-12-21 包粒度由 186 细包改为 5 大类：清掉已装的「不在新清单里」的旧细包
-      // （旧 id 如 bible:创 / books:ni:1 在新清单下没有卡片，用户无从删除、白占空间）
-      pruneUnknownOfflinePacks(fresh).catch(() => null);
+      // （旧 id 如 bible:创 / books:ni:1 在新清单下没有卡片，用户无从删除、白占空间）。
+      // 必须先完成清理再开放下载，否则一键下载新圣经包时可能被并发 prune 删掉同名文件。
+      await pruneUnknownOfflinePacks(fresh).catch(() => null);
     } else {
       state.offlineManifest = cached || [];
     }
@@ -1611,7 +1616,11 @@ async function pruneUnknownOfflinePacks(manifest) {
   // 旧细包可能带前缀匹配新大类（如 bible:创 属 bible）：这些是旧格式残留，一并清掉
   const stale = (off.list() || []).map(m => m.id).filter(id => !known.has(id));
   for (const id of stale) {
-    try { await off.remove(id); } catch (e) { /* 忽略 */ }
+    const old = off.status(id);
+    try {
+      await off.remove(id);
+      if (old) clearAppCacheForPack(old);
+    } catch (e) { /* 忽略 */ }
   }
   if (stale.length && state.screen === 'offline') renderOfflinePage();
   return stale.length;
@@ -1738,7 +1747,9 @@ function bindOfflinePageEvents() {
       const id = rm.dataset.offlineRemove;
       confirmDialog('删除离线包', '删除这个包的离线副本？删除后需要时会重新联网加载，阅读笔记不受影响。', async () => {
         rm.disabled = true;
+        const pack = (state.offlineManifest || []).find(p => p.id === id) || state.offline.status(id) || { id };
         await state.offline.remove(id).catch(() => {});
+        clearAppCacheForPack(pack);
         await renderOfflinePage();
         renderHomeHistory();
       });
@@ -1759,7 +1770,9 @@ function bindOfflinePageEvents() {
     }
     if (e.target.closest('#offlineRemoveAll')) {
       confirmDialog('清除全部离线数据', '删除所有已下载的离线数据包？阅读笔记/划线不受影响。', async () => {
+        const installed = state.offline.list ? state.offline.list() : [];
         await state.offline.removeAll().catch(() => {});
+        installed.forEach(clearAppCacheForPack);
         await renderOfflinePage();
         renderHomeHistory();
       });
@@ -1770,18 +1783,19 @@ function bindOfflinePageEvents() {
 async function downloadOfflinePack(id, isUpdate) {
   const off = state.offline;
   if (!off) return;
-  if (state.offlineDownloading[id]) return;
   const pack = (state.offlineManifest || []).find(p => p.id === id);
   if (!pack) { showToast('找不到该数据包', 'offline'); return; }
-  // 基础包（目录/检索，必需）未装时，下载任意大类包先带下 base（省用户一次点击）
-  if (id !== 'base' && !off.status('base')) {
-    const basePack = (state.offlineManifest || []).find(p => p.id === 'base');
-    if (basePack) await downloadOfflinePack('base', false).catch(() => null);
-  }
+  // 占位必须在首个 await 前：否则 base 预下载期间连点/全部下载会并发进入同一包。
+  if (state.offlineDownloading[id]) return;
   state.offlineDownloading[id] = true;
-  state.offlineProg[id] = { done: 0, total: (pack.files || []).length, got: 0, totalBytes: 0, name: '' };
-  if (state.screen === 'offline') renderOfflinePage();
   try {
+    // 基础包（目录/检索，必需）未装时，下载任意大类包先带下 base（省用户一次点击）
+    if (id !== 'base' && !off.status('base')) {
+      const basePack = (state.offlineManifest || []).find(p => p.id === 'base');
+      if (basePack) await downloadOfflinePack('base', false).catch(() => null);
+    }
+    state.offlineProg[id] = { done: 0, total: (pack.files || []).length, got: 0, totalBytes: 0, name: '' };
+    if (state.screen === 'offline') renderOfflinePage();
     await off.download(pack, (p) => { state.offlineProg[p.id] = p; });
     // 更新后清应用侧内存缓存（否则当前会话仍读旧数据；下次进入该模块时重载新包）
     if (isUpdate) {
@@ -1803,6 +1817,7 @@ async function downloadOfflinePack(id, isUpdate) {
 // 离线包更新/删除后：清掉 app 内存里对应类型的缓存（避免旧数据留在会话里）
 function clearAppCacheForPack(pack) {
   const id = String(pack.id || '');
+  if (!id) return;
   if (id === 'base') {
     // 目录类：下一次 ensure 重建
     state.personsData = null; state.lrTitleIndex = null; state.seriesMetaCache = null;
@@ -1841,6 +1856,8 @@ function clearAppCacheForPack(pack) {
   } else if (id === 'audio') {
     state.audioIndex = null; state.audioData = {};
   }
+  // 若清理的是当前正在显示的模块，下一次进入/切章会用新的离线策略重新加载；
+  // 这里不主动销毁正在阅读的 DOM（避免删除离线包把用户正在看的正文瞬间清空）。
 }
 
 function openTopic(id, opts) {
@@ -6880,24 +6897,28 @@ function audioNativeSync(opts) {
   const meta = audioNativeMeta();
   const playing = o.playing !== undefined ? !!o.playing : !!(a && !a.paused && !state.audioError);
   try {
+    let call;
     if (o.start) {
       _audioNativeActive = true;
-      n.start(Object.assign({}, meta, { playing }));
+      call = n.start(Object.assign({}, meta, { playing }));
+    } else if (!_audioNativeActive) {
       return;
+    } else if (o.playing !== undefined) {
+      call = n.setPlaying({ playing });
+    } else {
+      call = n.update(Object.assign({}, meta, { playing }));
     }
-    if (!_audioNativeActive) return;
-    if (o.playing !== undefined) {
-      n.setPlaying({ playing });
-      return;
-    }
-    n.update(Object.assign({}, meta, { playing }));
+    if (call && typeof call.catch === 'function') call.catch(() => {});
   } catch (e) { /* 原生调用失败不影响网页播放 */ }
 }
 function audioNativeStop() {
   const n = audioNative();
   if (!n) return;
   _audioNativeActive = false;
-  try { n.stop(); } catch (e) { /* 忽略 */ }
+  try {
+    const call = n.stop();
+    if (call && typeof call.catch === 'function') call.catch(() => {});
+  } catch (e) { /* 忽略 */ }
 }
 let _audioNativeBound = false;
 function bindAudioNative() {
@@ -6933,7 +6954,7 @@ function audioStepTrack(delta) {
   if (next < 0 || next >= lec.tracks.length) return;
   const a = state.audioEl;
   const wasPlaying = !!(a && !a.paused);
-  playAudioTrack(next, wasPlaying || true);
+  playAudioTrack(next, true);
 }
 
 /* 单例 <audio>：自绘控件驱动，重渲染不重建（保留播放位置与播放状态）。

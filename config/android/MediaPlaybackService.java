@@ -342,7 +342,9 @@ public class MediaPlaybackService extends Service {
                 .setContentText(artist)
                 .setSubText(album)
                 .setContentIntent(contentIntent())
-                .setOngoing(playing)
+                // 暂停也保持 ongoing：通知可恢复服务，用户只能点「停止」才退出；
+                // 否则划掉暂停通知会让 Service 被系统回收，耳机/锁屏控制随之失效。
+                .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)

@@ -124,7 +124,13 @@ async function testWeb() {
   assert.ok(decKeys.some(k => k.includes('books/ni-1.json')), '第二个包不删第一个包文件');
   assert.ok(decKeys.some(k => k.includes('创.text.json.gz')), '中文路径文件仍在（prune 解码后比对）');
 
-  // 坏包拒收
+  // 进度总计应按压缩传输字节，不应超过 100%（大包不会提前到 100%）
+  const progress = [];
+  await of.download({ id: 'books:metrics', type: 'books', rev: 'v1', files: [{ path: 'books/ni-1.json', size: 12 }, { path: 'offline/books/ni-3.json.gz', size: 100 }] }, (p) => progress.push(p));
+  const lastProgress = progress[progress.length - 1];
+  assert.ok(lastProgress && lastProgress.got <= lastProgress.totalBytes, '进度不超过总量: ' + JSON.stringify(lastProgress));
+
+  // 坏包拒收（坏包失败要清理本次 .tmp，不影响已装包）
   const before = JSON.stringify(of.status('books:ni'));
   await assert.rejects(() => of.download({ id: 'bad', type: 'x', rev: 'r', files: ['lifereading/创.json'] }), /数据损坏/);
   assert.strictEqual(of.status('bad'), null);
@@ -143,7 +149,7 @@ async function testWeb() {
   const decAfter = Object.keys(after).map(k => { try { return decodeURIComponent(k); } catch (e) { return k; } });
   assert.ok(!decAfter.some(k => k.includes('books/ni')), '包文件清掉');
   assert.ok(decAfter.some(k => k.includes('创.text.json.gz')), '别的包不受影响');
-  assert.strictEqual(of.fetchOffline('books/ni-1.json'), null);
+  assert.strictEqual(await of.fetchOffline('books/ni-1.json'), null);
 
   // 半包（文件被清）→ 刷新后未安装
   await of.download(pack);
@@ -177,7 +183,7 @@ function testBaseAbs() {
   // base 绝对 URL（APK 远程站点场景）：下载 URL 应为 https://study.duoban.xyz/data/offline/...
   const seen = [];
   const fakeFetch = async (url) => { seen.push(String(url)); return { ok: true, status: 200, async text() { return JSON.stringify({ a: 1 }); }, async arrayBuffer() { return new TextEncoder().encode(JSON.stringify({ a: 1 })).buffer; } }; };
-  const store = { readMeta: async () => ({}), writeMeta: async () => {}, listPresent: async () => ({}), get: async () => null, put: async () => {}, prune: async () => {}, remove: async () => {}, removeOne: async () => {} };
+  const store = { readMeta: async () => ({}), writeMeta: async () => {}, listPresent: async () => ({}), get: async () => null, put: async () => {}, prune: async () => {}, remove: async () => {}, removeOne: async () => {}, move: async () => {} };
   const of = makeOffline({ backend: 'web', store, fetch: fakeFetch, base: 'https://study.duoban.xyz/data/', storage: fakeStorage() });
   return of.init().then(() => of.download({ id: 't', type: 'x', rev: '1', files: ['offline/a.json'] })).then(() => {
     assert.ok(seen[0] === 'https://study.duoban.xyz/data/offline/a.json', '绝对 base 拼 URL: ' + seen[0]);

@@ -345,38 +345,44 @@ function makeOffline(opts) {
       if (onProgress) onProgress({ id: pack.id, done, total: files.length, got, totalBytes: totalExpect, name: name || '' });
     };
     report('');
-    for (const f of files) {
-      const url = (pack.base || base) + f.path;
-      const r = await fetchFn(url, { cache: 'no-store' });
-      if (!r.ok) throw new Error('下载失败 ' + f.path + ' (' + r.status + ')');
-      let stored, size;
-      if (/\.gz$/i.test(f.path)) {
-        // 压缩包：解压校验后存 base64 文本（Cache Storage / 原生文件都存文本最稳）
-        const bytes = new Uint8Array(await r.arrayBuffer());
-        let probe;
-        try { probe = await gunzipText(bytes); } catch (e) { throw new Error('数据损坏 ' + f.path + '（无法解压）'); }
-        try { JSON.parse(probe); } catch (e) { throw new Error('数据损坏 ' + f.path + '（内容不是 JSON）'); }
-        stored = bytesToB64(bytes);
-        size = byteLen(probe);   // 记录解压后大小（= 读回内存的代价），不是传输大小
-      } else {
-        const text = await r.text();
-        // CF Pages 的 SPA fallback 会把 404 回成 200+HTML：JSON 按内容校验，防坏包写进离线区
-        if (/\.json$/i.test(f.path)) {
-          try { JSON.parse(text); } catch (e) { throw new Error('数据损坏 ' + f.path); }
+    // 大包不能把全部 base64 留在内存：每验完一个文件立即写 .tmp，字符串随即释放。
+    // 全部成功后按路径原子替换正式文件，任何一步失败都保留旧包与旧元数据。
+    try {
+      for (const f of files) {
+        const url = (pack.base || base) + f.path;
+        const r = await fetchFn(url, { cache: 'no-store' });
+        if (!r.ok) throw new Error('下载失败 ' + f.path + ' (' + r.status + ')');
+        let stored, size;
+        if (/\.gz$/i.test(f.path)) {
+          const bytes = new Uint8Array(await r.arrayBuffer());
+          let probe;
+          try { probe = await gunzipText(bytes); } catch (e) { throw new Error('数据损坏 ' + f.path + '（无法解压）'); }
+          try { JSON.parse(probe); } catch (e) { throw new Error('数据损坏 ' + f.path + '（内容不是 JSON）'); }
+          stored = bytesToB64(bytes);
+          size = bytes.byteLength;   // 进度统一按传输后的压缩字节数统计
+        } else {
+          const text = await r.text();
+          // CF Pages 的 SPA fallback 会把 404 回成 200+HTML：JSON 按内容校验，防坏包写进离线区
+          if (/\.json$/i.test(f.path)) {
+            try { JSON.parse(text); } catch (e) { throw new Error('数据损坏 ' + f.path); }
+          }
+          stored = text;
+          size = byteLen(text);
         }
-        stored = text;
-        size = byteLen(text);
+        await store.put(f.path + '.tmp', stored);
+        out.push({ path: f.path, size });
+        done++; got += size;
+        report(f.path);
       }
-      out.push({ path: f.path, size, text: stored });
-      done++; got += size;
-      report(f.path);
+    } catch (e) {
+      for (const f of out) await store.removeOne(f.path + '.tmp').catch(() => {});
+      throw e;
     }
-    // 原子性改进：先把全部文件写到 .tmp 暂存（任何一步失败都不会动旧文件），
-    // 全部成功后再 prune 旧路径并切到正式路径。中断最多留下 .tmp 垃圾（下次 prune 会清）。
-    for (const f of out) await store.put(f.path + '.tmp', f.text);
-    // 先把正式文件全部写完，再 prune 旧的多余文件（失败时旧元数据仍指向的旧文件不会被提前删光）
-    for (const f of out) { await store.put(f.path, f.text); await store.removeOne(f.path + '.tmp').catch(() => {}); }
-    if (pack.paths !== 'all') await store.prune(pack, out.map(f => ({ path: f.path })));
+    // 先写正式文件再删 .tmp；旧元数据在新元数据写入前始终保留，prune 只清本包旧路径且不碰其他包。
+    // 存储后端没有 rename 时逐文件从暂存读回，避免把整包内容重新留在内存。
+    for (const f of out) {
+      await store.move(f.path + '.tmp', f.path);
+    }
     const meta = {
       id: pack.id, type: pack.type || pack.id, rev: String(pack.rev || ''),
       title: pack.title || pack.id, ts: Date.now(),
@@ -389,6 +395,8 @@ function makeOffline(opts) {
     usedBytes = null;
     await saveMeta();
     mem.clear(); memOrder.length = 0;   // 数据换了：内存里的旧文本作废
+    // 新元数据落盘后才清理本包旧路径，避免 prune 删到尚未进入 meta 的正式文件。
+    if (pack.paths !== 'all') await store.prune(pack, out.map(f => ({ path: f.path })));
     return meta;
   }
 
@@ -522,7 +530,8 @@ function makeWebStore(opts) {
       if (pack.paths === 'all') return;
       const keep = new Set(keepFiles.map(f => f.path));
       // 其他已装包的文件（都保留）+ 本包要保留的
-      const meta = await store.readMeta().catch(() => ({}));
+      let meta = {};
+      try { meta = await (storage && storage.getItem('bible-study.offlineMeta') ? JSON.parse(storage.getItem('bible-study.offlineMeta')) : {}); } catch (e) {}
       for (const id of Object.keys(meta || {})) {
         if (id === pack.id) continue;
         for (const f of (meta[id] && meta[id].files) || []) keep.add(f.path);
@@ -542,6 +551,13 @@ function makeWebStore(opts) {
     async removeOne(p) {
       const c = await cachesApi.open(CACHE_NAME);
       await c.delete(keyOf(p));
+    },
+    async move(from, to) {
+      const c = await cachesApi.open(CACHE_NAME);
+      const res = await c.match(keyOf(from));
+      if (!res) throw new Error('暂存文件丢失 ' + from);
+      await c.put(keyOf(to), res);
+      await c.delete(keyOf(from));
     },
   };
   return store;
@@ -601,8 +617,43 @@ function makeApkStore(native) {
     // p 是相对 data/ 的路径（如 'offline/bible/创.text.json.gz'）：去掉 'offline/' 前缀再交给 native
     // （native 根即 files/offline/；不能保留 'offline/'，否则双层 offline/offline/）
     async put(p, text) { await native.write({ path: ROOT + String(p).replace(/^offline\//, ''), text }); },
-    async prune(pack, keepFiles) { /* 按路径覆盖写，旧文件不影响：整目录清理由 remove 包级负责 */ },
+    async prune(pack, keepFiles) {
+      const keep = new Set(keepFiles.map(f => String(f.path).replace(/^offline\//, '')));
+      let all;
+      try { all = await listAll(); } catch (e) { return; }
+      let meta = {};
+      try {
+        const r = await native.read({ path: META });
+        if (r && typeof r === 'object' && 'text' in r && r.text) meta = JSON.parse(r.text);
+        else if (typeof r === 'string') meta = JSON.parse(r);
+      } catch (e) {}
+      if (!meta || !Object.keys(meta).length) {
+        try { meta = JSON.parse((storage && storage.getItem('bible-study.offlineMeta')) || '{}'); } catch (e) { meta = {}; }
+      }
+      for (const id of Object.keys(meta || {})) {
+        if (id === pack.id) continue;
+        for (const f of (meta[id] && meta[id].files) || []) keep.add(String(f.path).replace(/^offline\//, ''));
+      }
+      for (const f of all) {
+        if (f === META || keep.has(f) || /\.tmp$/i.test(f)) continue;
+        try { await native.remove({ path: ROOT + f }); } catch (e) { /* 忽略 */ }
+      }
+      // 包切换完成后顺手清掉上次中断遗留的 .tmp（不属于任何已装包的正式文件）
+      for (const f of all) {
+        if (/\.tmp$/i.test(f)) { try { await native.remove({ path: ROOT + f }); } catch (e) { /* 忽略 */ } }
+      }
+    },
     async removeOne(p) { try { await native.remove({ path: ROOT + String(p).replace(/^offline\//, '') }); } catch (e) { /* 忽略 */ } },
+    async move(from, to) {
+      const src = ROOT + String(from).replace(/^offline\//, '');
+      const dst = ROOT + String(to).replace(/^offline\//, '');
+      let r;
+      try { r = await native.read({ path: src }); } catch (e) { r = null; }
+      if (r == null) throw new Error('暂存文件丢失 ' + from);
+      const text = (typeof r === 'object' && 'text' in r) ? r.text : r;
+      await native.write({ path: dst, text });
+      await native.remove({ path: src }).catch(() => {});
+    },
     async remove(m) {
       // 逐个删本包的文件（★ 不能删父目录：native.remove 对目录是递归删，
       // 会连共享目录里的其他包一起清掉——如删一卷经文会把整个 offline/bible/ 删光）
