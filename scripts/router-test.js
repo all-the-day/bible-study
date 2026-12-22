@@ -229,6 +229,11 @@ async function main() {
   console.log('15c. 无历史 → exitApp:', r15c ? '✓' : '✗');
 
   // 16. 移动端：切视口（触发重载，走深链）→ 返回键先关抽屉
+  // 先退回 #/bible/1/1 深链，再切视口；否则当前在首页根 URL，重载后自然不会产生深链。
+  await page.goto(base + '#/bible/1/1', { waitUntil: 'networkidle0', timeout: 30000 });
+  await waitSplashGone();
+  await waitHash('#/bible/1/1');
+  await waitRouteIdle();
   const bootsBefore = await page.evaluate(() => +sessionStorage.getItem('t-boots') || 0);
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await page.waitForFunction((prev) => (+sessionStorage.getItem('t-boots') || 0) > prev, { timeout: 20000 }, bootsBefore).catch(() => {});

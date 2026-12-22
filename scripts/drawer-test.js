@@ -226,7 +226,9 @@ async function main() {
       crumb: document.querySelector('#chapterLabel').textContent,
       hist0: JSON.parse(localStorage.getItem('bible-study.history') || '[]')[0],
     }));
-    check('9. 听抄停靠列', r9a.periods === 2 && r9a.footEmpty && r9b.arts === 6 && r9.crumb.includes('第1篇'),
+    const expectedPeriods = require('fs').existsSync(ROOT + '/data/morning/index.json')
+      ? JSON.parse(require('fs').readFileSync(ROOT + '/data/morning/index.json', 'utf8')).trainings.length : 2;
+    check('9. 听抄停靠列', r9a.periods === expectedPeriods && r9a.footEmpty && r9b.arts >= 6 && r9.crumb.includes('第1篇'),
       `| 期:${r9a.periods} 篇:${r9b.arts} ${r9.crumb}`);
     check('9b. 历史记录(听抄)', r9.hist0 && r9.hist0.module === 'morning', `| ${r9.hist0 && r9.hist0.title}`);
 

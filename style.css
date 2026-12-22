@@ -915,7 +915,7 @@ sup.xref-ref:hover { color: var(--brand-dark); }
   border: 1px solid var(--border); border-radius: var(--radius-md);
   background: var(--panel); color: var(--text); box-shadow: var(--shadow-md);
 }
-.global-notice[hidden] { display: none; }
+.global-notice[hidden], body.home.home-search-open .global-notice { display: none; }   /* 首页搜索浮层展开时让位，否则公告条（z-index 82）会盖住搜索关闭按钮（z-index 22） */
 .global-notice-text {
   flex: 1; min-width: 0; font-size: var(--fs-13); line-height: 1.5;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
