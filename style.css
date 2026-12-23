@@ -89,6 +89,8 @@
   /* UI 字号刻度（现值 1:1；正文阅读字号走 calc(基准×--reading-scale) 白名单，不在此列） */
   --fs-10: 10px; --fs-11: 11px; --fs-12: 12px; --fs-13: 13px; --fs-14: 14px; --fs-15: 15px;
   --fs-16: 16px; --fs-17: 17px; --fs-18: 18px; --fs-20: 20px; --fs-30: 30px; --fs-40: 40px;
+  /* 划线浮动工具栏动作按钮（图标+文字双通道，等宽触控区） */
+  --ft-act-w: 60px; --ft-act-h: 56px; --ft-icon: 22px; --ft-report: #c0392b;
 }
 
 * { box-sizing: border-box; }
@@ -754,9 +756,9 @@ sup.xref-ref:hover { color: var(--brand-dark); }
   flex-basis: 100%; font-size: var(--fs-12); color: var(--text-muted);
   padding: 2px 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-/* 动作区（2026-11-09 评审 S7）：下划线/加笔记/引用到笔记/复制 成组；整块可换行，
-   但组内不再被色点挤散。桌面平排一行的视觉与改动前一致。 */
-.floattool .ft-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* 动作区（2026-11-09 评审 S7）：成组；组内不再被色点挤散。
+   2026-12-23 改为图标+文字双通道：等宽触控区，反馈为一级红色入口（用户定稿）。 */
+.floattool .ft-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .floattool .sw.c1 { background: var(--c1); }
 .floattool .sw.c2 { background: var(--c2); }
 .floattool .sw.c3 { background: var(--c3); }
@@ -764,11 +766,18 @@ sup.xref-ref:hover { color: var(--brand-dark); }
 .floattool .sw.c5 { background: var(--c5); }
 .floattool .tool-sep { width: 1px; height: 22px; background: var(--border); }
 .floattool .tool-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-width: var(--ft-act-w); min-height: var(--ft-act-h);
   border: none; background: transparent; cursor: pointer;
-  padding: 4px 8px; font-size: var(--fs-14); border-radius: var(--radius-sm);
+  padding: 6px 6px; font-size: var(--fs-11); border-radius: var(--radius-sm);
   color: var(--text-soft);
 }
 .floattool .tool-btn:hover { background: var(--surface-alt); }
+.floattool .tool-btn svg {
+  width: var(--ft-icon); height: var(--ft-icon); flex: none;
+  stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round;
+}
+.floattool .tool-btn.ft-report { color: var(--ft-report); }
 
 /* ── 标注菜单（点击已有划线） ── */
 .marktool {
@@ -1191,6 +1200,20 @@ body.scroll-locked { overflow: hidden; }
 }
 .fb-actions { margin-top: 10px; display: flex; align-items: center; gap: 10px; }
 .fb-msg { font-size: var(--fs-13); color: var(--brand); margin-right: auto; }
+/* 反馈来源标识（后端多 app 共用，需标明来自哪个 app）与选区上下文预览 */
+.fb-app {
+  display: flex; align-items: center; gap: 6px; font-size: var(--fs-11);
+  color: var(--text-muted); margin-bottom: 10px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.fb-app .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); flex: none; }
+.fb-app b { color: var(--text-soft); font-weight: 600; }
+.fb-ctx {
+  background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 8px 10px; margin-bottom: 10px; font-size: var(--fs-13); line-height: 1.6;
+}
+.fb-ctx .loc { color: var(--brand-dark); font-weight: 600; }
+.fb-ctx .quote { display: block; color: var(--text-soft); margin-top: 3px; }
 
 /* ── 云同步设置 ── */
 .sync-row {
@@ -1933,10 +1956,10 @@ mark.sr-hit {
     max-width: calc(100vw - 16px);
   }
   .floattool .sw, .floattool .tool-btn, .floattool .tool-sep { flex-shrink: 0; }
-  /* 2026-11-09 评审 S6/S7：色点 24→30、动作钮 ≥36 高（24/25 在手指上误触率高）；
-     动作统一进 .ft-actions 一行，不再被挤到第三行只剩「复制」 */
+  /* 2026-12-23：图标+文字双通道，等宽 60×56 触控区（≥44px）；4 按钮+分隔线在 390 下仍可容下 */
   .floattool .sw { width: 30px; height: 30px; }
-  .floattool .tool-btn { padding: 6px 10px; font-size: var(--fs-13); min-height: 36px; }
+  .floattool .tool-btn { padding: 6px 4px; min-width: var(--ft-act-w); min-height: var(--ft-act-h); }
+  .floattool .tool-sep { display: none; }
 }
 
 /* ── 移动端滑动翻页反馈（2026-10-16）：新内容轻淡入，方向感（下一篇从右进、上一篇从左进）── */
@@ -2027,6 +2050,7 @@ mark.sr-hit {
   --fn-ref: #e0a458; --fn-ref-hover: #f0b56e;
   --person: #3fc9ba; --person-dark: #3fc9ba;
   --danger: #e07a76; --danger-soft: rgba(224,122,118,.14); --danger-deep: #f09a96;
+  --ft-report: var(--danger);   /* 暗底上 #c0392b 仅 2.97:1，提亮到 --danger 约 6.4:1 */
   --success: #4ade80; --success-soft: rgba(74,222,128,.14); --success-deep: #4ade80;
   --switch-track: #3a3d4a; --slider-track: #2e3140; --grab-bg: #33364a;
   --note-wavy: #f0a05a; --note-soft: rgba(240,160,90,.12);

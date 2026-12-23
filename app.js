@@ -8358,7 +8358,7 @@ function bindEvents() {  // 首页：合集块点击 + 顶部搜索 + ⌂ 回首
     renderStudy(); // 重新渲染，让纲目索引出现/消失
   });
   // 反馈弹窗（顶栏按钮全模块可见，首页也走顶栏入口）
-  $('feedbackBtn').addEventListener('click', openFeedbackModal);
+  $('feedbackBtn').addEventListener('click', () => openFeedbackModal());
   // 移动端模式切换 pill（读经/研读，替代原底部导航按钮）
   document.querySelectorAll('#modePill .mode-pill-btn').forEach(b => {
     b.addEventListener('click', () => setMobileView(b.dataset.view));
@@ -8813,45 +8813,32 @@ function showFloatTool(rect) {
     bindPress(sw, () => applyColor(c.id));
     tool.appendChild(sw);
   });
-  // 动作区（2026-11-09 评审 S7）：下划线/加笔记/引用到笔记/复制 收进 .ft-actions。
-  // 原来它们与色点平级，390 上 flex 折行时「复制」被挤到第三行孤悬、与两个分隔线分开，
-  // 看着像第四类操作。分组后移动端稳定成「预览 / 颜色 / 动作」三行，桌面仍是一行。
+  // 动作区（2026-12-23 改版）：图标+文字双通道、等宽触控区；撤掉「引用到笔记」
+  // 保留 quoteToNotes() 函数本身（出处契约测试直接调用），仅移除工具栏入口。
+  // 反馈为一级红色入口：选中文字直接报内容错误，自动带定位与原文。
   const acts = document.createElement('div');
   acts.className = 'ft-actions';
   const sep = document.createElement('div');
   sep.className = 'tool-sep';
   acts.appendChild(sep);
-  // 下划线
-  const ul = document.createElement('button');
-  ul.className = 'tool-btn';
-  ul.textContent = '下划线';
-  bindPress(ul, applyUnderline);
-  acts.appendChild(ul);
-  // 笔记
-  const nb = document.createElement('button');
-  nb.className = 'tool-btn';
-  nb.textContent = '加笔记';
-  bindPress(nb, addNote);
-  acts.appendChild(nb);
-  const sep2 = document.createElement('div');
-  sep2.className = 'tool-sep';
-  acts.appendChild(sep2);
-  // 引用到笔记（仅读经模块：写入当前经文章笔记；生命读经/书报/听抄模块没有对应「本章」概念）
-  if (state.activeModule === 'bible') {
-    const qt = document.createElement('button');
-    qt.className = 'tool-btn';
-    qt.textContent = '引用到笔记';
-    qt.title = '把选中文字（带出处）追加到本章笔记';
-    bindPress(qt, quoteToNotes);
-    acts.appendChild(qt);
-  }
+  const FT_ICONS = {
+    underline: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v7a6 6 0 0 0 12 0V4"/><path d="M4 21h16"/></svg>',
+    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 13h5"/></svg>',
+    report: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>',
+  };
+  const addAct = (label, icon, fn, cls = '') => {
+    const b = document.createElement('button');
+    b.className = 'tool-btn' + (cls ? ' ' + cls : '');
+    b.innerHTML = FT_ICONS[icon] + `<span>${label}</span>`;
+    bindPress(b, fn);
+    acts.appendChild(b);
+  };
+  addAct('下划线', 'underline', applyUnderline);
+  addAct('加笔记', 'note', addNote);
+  addAct('反馈', 'report', openSelectionFeedback, 'ft-report');
   // 复制纯文本（自动过滤注号）
-  const cp = document.createElement('button');
-  cp.className = 'tool-btn';
-  cp.textContent = '复制';
-  cp.title = '复制正文（含出处，不含注号）';
-  bindPress(cp, copyPlainText);
-  acts.appendChild(cp);
+  addAct('复制', 'copy', copyPlainText);
   tool.appendChild(acts);
   positionMenuByRect(tool, rect);
 }
@@ -9310,28 +9297,65 @@ function rereadUnit() {
 }
 
 /* ============ 反馈 ============ */
-function openFeedbackModal() {
+// 反馈来源：后端为多 app 共用，提交内容统一带 app 与平台标识（服务端零改动）
+function feedbackAppTag() {
+  const plat = (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function'
+    && window.Capacitor.isNativePlatform()) ? 'APK' : '网页版';
+  return `读经研读 · ${plat}`;
+}
+
+// 选区触发的内容错误反馈：带定位与原文进反馈弹窗
+function openSelectionFeedback() {
+  const text = selectedPlainText();
+  if (!text) return;
+  const cit = selectionCitation(pendingRange, false);
+  hideFloatTool();   // 先清 pendingRange，上下文已经取到
+  openFeedbackModal({ text, citation: cit });
+}
+
+function openFeedbackModal(ctx = null) {
+  if (!ctx || !ctx.text) ctx = null;   // 防御：DOM 事件对象等误传不得当作选区上下文
+  const appTag = feedbackAppTag();
+  const ctxHtml = ctx ? `
+    <div class="fb-ctx">
+      <span class="loc">${escapeHtml(ctx.citation || '当前位置')}</span>
+      <span class="quote">「${escapeHtml(ctx.text.slice(0, 120))}${ctx.text.length > 120 ? '…' : ''}」</span>
+    </div>` : '';
   openPopup('反馈', `
-    <div class="fb-hint">遇到问题或有建议？告诉我们。</div>
+    <div class="fb-app"><span class="dot"></span>来自 <b>${escapeHtml(appTag)}</b></div>
+    <div class="fb-hint">${ctx ? '已自动带上位置和原文，请补充错在哪里。' : '遇到问题或有建议？告诉我们。'}</div>
+    ${ctxHtml}
     <select id="fbType" class="fb-select">
-      <option value="bug">Bug 问题</option>
-      <option value="suggestion">优化建议</option>
+      <option value="bug"${ctx ? ' selected' : ''}>Bug 问题</option>
+      <option value="suggestion"${ctx ? '' : ' selected'}>优化建议</option>
       <option value="other">其他</option>
     </select>
-    <textarea id="fbContent" class="fb-textarea" placeholder="描述你遇到的问题或建议…" rows="5"></textarea>
+    <textarea id="fbContent" class="fb-textarea" placeholder="${ctx ? '例如：这里应是……，原文误作……' : '描述你遇到的问题或建议…'}" rows="5"></textarea>
     <div class="fb-actions">
       <span id="fbMsg" class="fb-msg"></span>
       <button class="popup-btn primary" id="fbSubmit">提交</button>
     </div>
   `);
-  $('fbSubmit').addEventListener('click', submitFeedback);
+  $('fbSubmit').addEventListener('click', () => submitFeedback(ctx, appTag));
 }
 
-async function submitFeedback() {
+async function submitFeedback(ctx = null, appTag = feedbackAppTag()) {
   const btn = $('fbSubmit');
-  const content = $('fbContent').value.trim();
+  const userText = $('fbContent').value.trim();
   const msg = $('fbMsg');
-  if (!content) { msg.textContent = '请填写内容'; return; }
+  if (!userText) { msg.textContent = '请填写内容'; return; }
+  const head = [`【${appTag}】`];
+  if (ctx) {
+    head.push(`【内容错误 · ${ctx.citation || '当前位置'}】`);
+    // 服务端 content 上限 2000 字符（server.py _post_feedback）：原文最多占 1000，
+    // 余下留给定位与用户说明；兜底截断总长避免整条反馈被 400 invalid_content 拒掉
+    const quote = ctx.text.slice(0, 1000);
+    head.push(`原文：${quote}${ctx.text.length > 1000 ? '…（已截断）' : ''}`);
+  }
+  let content = head.join('\n') + (ctx ? '\n' : '') + userText;
+  if (content.length > 2000) {
+    content = content.slice(0, 2000 - 6) + '…(截断)';
+  }
   btn.disabled = true;
   msg.textContent = '提交中…';
   try {
