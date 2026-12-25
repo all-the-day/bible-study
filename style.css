@@ -1038,11 +1038,11 @@ body.scroll-locked { overflow: hidden; }
   font-size: var(--fs-13); color: var(--text-muted); cursor: pointer; padding: 6px 4px;
 }
 .dw-search .dw-search-cancel:hover { color: var(--brand); }
+/* 结果层只覆盖抽屉主体（搜索条 50 + 分段 8+36 = 94），搜索框/分段/底部条保持可见可操作 */
 .dw-search-results {
-  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  position: absolute; top: 94px; left: 0; right: 0; bottom: 0;
   background: var(--surface); z-index: 3;
   overflow-y: auto; -webkit-overflow-scrolling: touch;
-  padding-top: 56px;   /* 露出搜索条 */
 }
 .dw-search-results[hidden] { display: none; }
 .dw-search-results .dw-sr-head {

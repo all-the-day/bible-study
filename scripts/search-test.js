@@ -253,6 +253,22 @@ async function main() {
       return el ? { text: el.textContent, b: el.dataset.b, c: el.dataset.c } : null;
     });
     check('10. 抽屉书卷+章', !!r10 && r10.b === '1' && r10.c === '24', r10 ? r10.text : '无结果');
+    // 10a. 结果层不遮搜索条/分段：结果层从搜索条+分段下方开始（此前 inset:0 盖住整个抽屉）
+    const r10a = await page.evaluate(() => {
+      const res = document.querySelector('#dwSearchResults');
+      const cs = getComputedStyle(res);
+      const top = parseFloat(cs.top) || 0;
+      const search = document.querySelector('#navDrawer .dw-search');
+      const seg = document.querySelector('#dwSeg');
+      return {
+        top,
+        isAbsolute: cs.position === 'absolute',
+        hasSearch: !!search, hasSeg: !!seg,
+        paddingTop: parseFloat(cs.paddingTop) || 0,
+      };
+    });
+    check('10a. 抽屉搜索结果层不盖住搜索条与分段', r10a.isAbsolute && r10a.top >= 90 && r10a.paddingTop === 0,
+      JSON.stringify(r10a));
     await page.evaluate(() => document.querySelector('#dwSearchResults .dw-item[data-sr="bible-ch"]')?.click());
     await new Promise((r) => setTimeout(r, 1800));
     const r10b = await page.evaluate(() => ({ mod: state.activeModule, ch: state.currentChapter }));
