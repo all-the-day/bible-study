@@ -504,10 +504,20 @@ mark.c2 { background: rgba(76,175,80,.35); color: #1b5e20; }
 mark.c3 { background: rgba(156,39,176,.28); }
 mark.c4 { background: rgba(33,150,243,.28); }
 mark.c5 { background: rgba(244,67,54,.3); }
-mark.ul { background: transparent; text-decoration: underline wavy var(--note-wavy) 2px; }
+/* 长手写法：iOS 15 Safari 不解析 text-decoration 简写的多值组合（wavy/颜色/厚度 → 整条声明被丢弃，
+   划线与笔记波浪线在旧 iOS 上完全不显示）。长手属性各版本都认，Chromium 结果与简写等价。 */
+mark.ul {
+  background: transparent;
+  text-decoration-line: underline; text-decoration-style: wavy;
+  text-decoration-color: var(--note-wavy); text-decoration-thickness: 2px;
+}
 /* 纯笔记标注：透明背景 + 橙色波浪线（晨读语义） */
 mark.note { background: transparent; }
-mark.has-note { text-decoration: underline wavy var(--note-wavy) 1px; text-underline-offset: 2px; }
+mark.has-note {
+  text-decoration-line: underline; text-decoration-style: wavy;
+  text-decoration-color: var(--note-wavy); text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
 
 /* 注脚 / 串珠 上标 */
 sup.fn-ref {
