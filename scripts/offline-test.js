@@ -190,6 +190,30 @@ function testBaseAbs() {
   });
 }
 
+async function testInflateFallback() {
+  // 模拟 iOS 15 Safari：没有 DecompressionStream（旧 Safari 没有流式解压 API）也没有注入解压器
+  // → gunzipText 必须走纯 JS inflate（GZIP_INFLATE）而不是抛「当前环境不支持解压」
+  const savedDS = globalThis.DecompressionStream;
+  try {
+    delete globalThis.DecompressionStream;
+    const cachesApi = fakeCaches();
+    const server = {
+      'offline/books/ni-3.json.gz': gz({ chapters: [{ content: 'z' }] }),
+      'offline/bible/创.text.json.gz': gz({ '创1:1': '起初神创造诸天与地' }),
+    };
+    const of = makeOffline({ backend: 'web', fetch: makeFetch(server), caches: cachesApi, idb: memMetaStore(), storage: fakeStorage() });
+    await of.init();
+    const pack = { id: 'base', type: 'base', rev: '1', files: [{ path: 'offline/books/ni-3.json.gz' }, { path: 'offline/bible/创.text.json.gz' }] };
+    await of.download(pack);
+    const a = JSON.parse(await of.decodeText('offline/books/ni-3.json.gz'));
+    assert.strictEqual(a.chapters[0].content, 'z', '纯 JS inflate 解 JSON 块');
+    const b = JSON.parse(await of.decodeText('offline/bible/创.text.json.gz'));
+    assert.strictEqual(b['创1:1'], '起初神创造诸天与地', '纯 JS inflate 解中文内容');
+  } finally {
+    if (savedDS !== undefined) globalThis.DecompressionStream = savedDS;
+  }
+}
+
 async function testApk() {
   const fs = new Map();
   // 模拟 Java OfflineStorePlugin 的真实返回契约：
@@ -254,6 +278,8 @@ async function testApk() {
     console.log('✓ 绝对 base（APK 远程站点下载）');
     await testApk();
     console.log('✓ apk 后端');
+    await testInflateFallback();
+    console.log('✓ 无 DecompressionStream 时的纯 JS inflate 兜底');
     console.log('offline-test 全部通过');
   } catch (e) {
     console.error('✗ offline-test 失败:', e && e.stack || e);

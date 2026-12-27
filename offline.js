@@ -25,6 +25,187 @@ function decodeUriSafe(s) {
   try { return decodeURIComponent(s); } catch (e) { return s; }
 }
 
+/* ============ 纯 JS gzip 解压兜底（2026-12-27） ============
+   iOS 15 Safari 没有 DecompressionStream（iOS 16+ 才有）、也没有 CompressionStream。
+   离线包全是 gzip（build-offline.py 用 gzip.open），这里按 RFC 1951 写一个最小 inflate，
+   让旧 Safari 也能解包。只做「解压」（不做压缩）。错误时抛错（下载校验失败 → 不落坏包）。 */
+const GZIP_INFLATE = (function () {
+  // ---- 位读取器（LSB-first） ----
+  function BitReader(bytes, pos) {
+    this.buf = bytes; this.pos = pos || 0; this.bit = 0;
+  }
+  BitReader.prototype.readBits = function (n) {
+    let v = 0;
+    for (let i = 0; i < n; i++) {
+      if (this.pos >= this.buf.length) throw new Error('gzip 数据截断');
+      v |= ((this.buf[this.pos] >> this.bit) & 1) << i;
+      this.bit++;
+      if (this.bit === 8) { this.bit = 0; this.pos++; }
+    }
+    return v;
+  };
+  BitReader.prototype.alignByte = function () { if (this.bit) { this.bit = 0; this.pos++; } };
+  BitReader.prototype.readByte = function () {
+    if (this.pos >= this.buf.length) throw new Error('gzip 数据截断');
+    return this.buf[this.pos++];
+  };
+  BitReader.prototype.readU16 = function () { return this.readByte() | (this.readByte() << 8); };
+  BitReader.prototype.readU32 = function () {
+    let v = 0;
+    for (let i = 0; i < 4; i++) v |= this.readByte() << (8 * i);
+    return v >>> 0;
+  };
+
+  // ---- 霍夫曼码表：按位串长度构造「一次查表」表（规范：RFC 1951 §3.2.2） ----
+  function buildHuffman(lengths) {
+    let maxLen = 0;
+    for (let i = 0; i < lengths.length; i++) if (lengths[i] > maxLen) maxLen = lengths[i];
+    const count = new Uint16Array(maxLen + 1);
+    for (let i = 0; i < lengths.length; i++) if (lengths[i]) count[lengths[i]]++;
+    // 每个长度的起始码
+    const nextCode = new Uint16Array(maxLen + 2);
+    let code = 0;
+    for (let bits = 1; bits <= maxLen; bits++) {
+      code = (code + count[bits - 1]) << 1;
+      nextCode[bits] = code;
+    }
+    // 表：索引 = 反序后的码（LSB-first 读入），值 = 符号+长度
+    const size = 1 << maxLen;
+    const table = new Int32Array(size);
+    for (let sym = 0; sym < lengths.length; sym++) {
+      const len = lengths[sym];
+      if (!len) continue;
+      let c = nextCode[len]++;
+      // 位序反转（Huffman 码是 MSB-first，位流是 LSB-first）
+      let rev = 0;
+      for (let b = 0; b < len; b++) { rev = (rev << 1) | (c & 1); c >>= 1; }
+      const entry = (len << 16) | sym;
+      for (let i = rev; i < size; i += (1 << len)) table[i] = entry;
+    }
+    return { table, maxLen };
+  }
+  function readSymbol(br, huff) {
+    // 逐位读入，查表（表项高 16 位是长度、低 16 位是符号）
+    let acc = 0, len = 0;
+    for (;;) {
+      acc |= br.readBits(1) << len;
+      len++;
+      const e = huff.table[acc & ((1 << huff.maxLen) - 1)];
+      if (e && (e >>> 16) === len) return e & 0xffff;
+      if (len > huff.maxLen) throw new Error('gzip 霍夫曼码无效');
+    }
+  }
+
+  // 长度/距离表（RFC 1951 §3.2.5）
+  const LBASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+  const LEXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  const DBASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+  const DEXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  const CLEN_ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+
+  function inflateRaw(bytes, startPos) {
+    const br = new BitReader(bytes, startPos);
+    let out = [];             // 输出块（数组 push，最后拼）
+    let outLen = 0;
+    const pushByte = (b) => { out.push(b); outLen++; };
+    let final = 0;
+    while (!final) {
+      final = br.readBits(1);
+      const type = br.readBits(2);
+      if (type === 0) {
+        // 存储块（未压缩）
+        br.alignByte();
+        const len = br.readU16();
+        const nlen = br.readU16();
+        if ((len ^ 0xffff) !== nlen) throw new Error('gzip 存储块长度不符');
+        for (let i = 0; i < len; i++) pushByte(br.readByte());
+      } else if (type === 1 || type === 2) {
+        let litHuff, distHuff;
+        if (type === 1) {
+          // 固定 Huffman
+          const ll = new Uint8Array(288);
+          for (let i = 0; i <= 143; i++) ll[i] = 8;
+          for (let i = 144; i <= 255; i++) ll[i] = 9;
+          for (let i = 256; i <= 279; i++) ll[i] = 7;
+          for (let i = 280; i <= 287; i++) ll[i] = 8;
+          litHuff = buildHuffman(ll);
+          const dl = new Uint8Array(30).fill(5);
+          distHuff = buildHuffman(dl);
+        } else {
+          // 动态 Huffman
+          const hlit = br.readBits(5) + 257;
+          const hdist = br.readBits(5) + 1;
+          const hclen = br.readBits(4) + 4;
+          const clen = new Uint8Array(19);
+          for (let i = 0; i < hclen; i++) clen[CLEN_ORDER[i]] = br.readBits(3);
+          const clenHuff = buildHuffman(clen);
+          const lens = new Uint8Array(hlit + hdist);
+          for (let i = 0; i < hlit + hdist;) {
+            const sym = readSymbol(br, clenHuff);
+            if (sym < 16) { lens[i++] = sym; }
+            else if (sym === 16) {
+              const prev = lens[i - 1];
+              let n = br.readBits(2) + 3;
+              while (n-- > 0) lens[i++] = prev;
+            } else if (sym === 17) {
+              let n = br.readBits(3) + 3;
+              while (n-- > 0) lens[i++] = 0;
+            } else {
+              let n = br.readBits(7) + 11;
+              while (n-- > 0) lens[i++] = 0;
+            }
+          }
+          litHuff = buildHuffman(lens.subarray(0, hlit));
+          distHuff = buildHuffman(lens.subarray(hlit));
+        }
+        // 解码
+        for (;;) {
+          const sym = readSymbol(br, litHuff);
+          if (sym < 256) pushByte(sym);
+          else if (sym === 256) break;
+          else {
+            const li = sym - 257;
+            const len = LBASE[li] + br.readBits(LEXTRA[li]);
+            const di = readSymbol(br, distHuff);
+            const dist = DBASE[di] + br.readBits(DEXTRA[di]);
+            if (dist > outLen) throw new Error('gzip 距离越界');
+            for (let i = 0; i < len; i++) pushByte(out[outLen - dist]);
+          }
+        }
+      } else {
+        throw new Error('gzip 块类型无效');
+      }
+    }
+    return out;
+  }
+
+  // gzip 外壳：10 字节头（可选 FEXTRA/FNAME/FCOMMENT/FHCRC）+ 原始 deflate + 8 字节尾（CRC32/ISIZE）
+  function gunzip(bytes) {
+    if (bytes.length < 18) throw new Error('gzip 数据太短');
+    if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) throw new Error('不是 gzip 数据');
+    if (bytes[2] !== 8) throw new Error('gzip 压缩方式不支持');
+    const flags = bytes[3];
+    let p = 10;
+    if (flags & 4) { // FEXTRA
+      if (p + 2 > bytes.length) throw new Error('gzip 数据截断');
+      const xlen = bytes[p] | (bytes[p + 1] << 8); p += 2 + xlen;
+    }
+    if (flags & 8) { // FNAME
+      while (p < bytes.length && bytes[p] !== 0) p++;
+      p++;
+    }
+    if (flags & 16) { // FCOMMENT
+      while (p < bytes.length && bytes[p] !== 0) p++;
+      p++;
+    }
+    if (flags & 2) p += 2; // FHCRC
+    const out = inflateRaw(bytes, p);
+    return new Uint8Array(out);
+  }
+
+  return { gunzip };
+})();
+
 function makeOffline(opts) {
   const o = opts || {};
   const base = o.base || 'data/';
@@ -87,15 +268,19 @@ function makeOffline(opts) {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return bytes;
   }
-  /* 解压：bytes → 文本。注入解压器优先（原生 WebView 可能没有 DecompressionStream），
-     其次浏览器的 DecompressionStream('gzip')；都没有抛错（下载校验失败 → 不落坏包）。 */
+  /* 解压：bytes → 文本。注入解压器 → 浏览器 DecompressionStream('gzip')
+     → 纯 JS inflate 兜底（iOS 15 Safari 没有 DecompressionStream，2026-12-27）。
+     全都不行才抛错（下载校验失败 → 不落坏包）。 */
   async function gunzipText(bytes) {
     if (typeof deGzipRaw === 'function') {
       let out = await deGzipRaw(bytesToB64(bytes));
       if (out && typeof out === 'object' && 'text' in out) out = out.text;   // 原生插件返回 {text}
       if (out != null) return String(out);
     }
-    if (typeof DecompressionStream === 'undefined') throw new Error('当前环境不支持解压（DecompressionStream）');
+    if (typeof DecompressionStream === 'undefined') {
+      // 旧 Safari（iOS 15 等）：没有流式解压 API，走纯 JS inflate
+      return new TextDecoder('utf-8').decode(GZIP_INFLATE.gunzip(bytes));
+    }
     const ds = new DecompressionStream('gzip');
     // 流管道的错误要显式接住：坏包时 Node 会产生未处理的流错误直接崩进程
     const writer = ds.writable.getWriter();
@@ -115,6 +300,10 @@ function makeOffline(opts) {
           if (out != null) return out;
         }
       } catch (e2) { /* 忽略，抛原始错 */ }
+      // 流式解压也失败（旧内核的 DecompressionStream 不可用）：再退纯 JS
+      try {
+        return new TextDecoder('utf-8').decode(GZIP_INFLATE.gunzip(bytes));
+      } catch (e3) { /* 忽略，抛原始错 */ }
       throw e;
     }
   }
@@ -665,6 +854,6 @@ function makeApkStore(native) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { makeOffline, makeWebStore, makeApkStore, OFFLINE_PREFIX };
+  module.exports = { makeOffline, makeWebStore, makeApkStore, OFFLINE_PREFIX, GZIP_INFLATE };
 }
-if (typeof window !== 'undefined') window.BibleOffline = { makeOffline, makeWebStore, makeApkStore, OFFLINE_PREFIX };
+if (typeof window !== 'undefined') window.BibleOffline = { makeOffline, makeWebStore, makeApkStore, OFFLINE_PREFIX, GZIP_INFLATE };
