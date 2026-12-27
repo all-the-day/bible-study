@@ -2076,6 +2076,7 @@ let _routeApplying = false;      // applyRoute 期间禁止回写（防事件环
 let _routeBusy = false;          // onUrlChange 重入守卫（parse 是异步的，防连按后退交叉）
 let _routeRerun = false;         // busy 期间又来的 URL 变化，完成后补跑一次
 let _routePending = false;       // 微任务合并：一次事务内多次导航只写一次 URL
+let _routeDeferred = false;      // initRoute 异步窗口里用户点了模块（enterModule）→ 就绪后按当前状态补写 URL、不让深链改回去
 let _routeLastContainer = null;  // 上次写入 URL 的容器（决定 push/replace）
 let _navFromSearch = false;      // 搜索结果跳转：微任务里跳过第一次的中间态写入
 let _popupReturnFocus = null;     // 通用弹窗关闭后恢复焦点的触发元素
@@ -2301,6 +2302,16 @@ async function onUrlChange() {
 async function initRoute() {
   let r = null;
   try { r = await parseRoute(); } catch (e) { /* 同 onUrlChange */ }
+  // 异步窗口（parseRoute 对书报/听抄/听书深链要 await 网络）里用户已经点了别的模块：
+  // 那一跳的 syncRoute 被 _routeReady=false 拦下并记了 _routeDeferred —— 用户的点击优先，
+  // 不再用深链把界面改回去，直接按当前状态补写 URL。
+  if (_routeDeferred) {
+    _routeDeferred = false;
+    _routeLastContainer = routeContainer();
+    _routeReady = true;
+    syncRoute();
+    return;
+  }
   if (r && r.kind !== 'home') {
     try { await applyRoute(r); } catch (e) { showHome(); }
     const want = formatRoute();
@@ -2912,6 +2923,9 @@ async function enterModule(id, opts) {
     }
   }
   syncRoute();   // 模块进入/切换落定后同步 URL（首页块/搜索/全局笔记跳转共用此入口）
+  // initRoute 的异步窗口里用户点了模块（_routeReady 仍 false、且不是 applyRoute 自己在就位）：
+  // 用户的点击优先，记下来让 initRoute 别再拿深链把界面改回去（见 initRoute 的 _routeDeferred 分支）
+  if (!_routeReady && !_routeApplying) _routeDeferred = true;
 }
 
 // 首页合集块点击委托 + 顶部搜索
