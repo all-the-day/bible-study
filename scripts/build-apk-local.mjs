@@ -74,7 +74,7 @@ function prepareWww() {
   console.log("→ 准备 www/");
   rmSync(WWW, { recursive: true, force: true });
   mkdirSync(WWW, { recursive: true });
-  for (const f of ["index.html", "app.js", "style.css", "manifest.json", "sw.js", "sync.js", "update.js", "offline.js"]) {
+  for (const f of ["index.html", "app.js", "style.css", "manifest.json", "sw.js", "sync.js", "update.js", "offline.js", "guide.js"]) {
     cpSync(join(ROOT, f), join(WWW, f));
   }
   cpSync(join(ROOT, "icons"), join(WWW, "icons"), { recursive: true });

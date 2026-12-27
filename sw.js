@@ -6,9 +6,9 @@
    （不再是「每次启动偷偷缓存一份旧数据」——用户能明确知道哪些内容离线可用）。
    SW 只负责：核心文件网络优先（离线回退缓存）+ /data/* 直通网络（不缓存）。 */
 
-const CACHE = 'bible-study-v9';                       // v9：核心文件加 offline.js 且 /data 不再进 DATA_CACHE
+const CACHE = 'bible-study-v10';                      // v10：核心文件加 guide.js（新手引导引擎）
 const LEGACY_DATA_CACHES = ['bible-study-data-v7', 'bible-study-data-v6', 'bible-study-data-v5', 'bible-study-data-v4'];
-const ASSETS = ['/', '/index.html', '/style.css', '/app.js', '/offline.js', '/sync.js', '/update.js', '/vendor/qrcode.js', '/manifest.json'];
+const ASSETS = ['/', '/index.html', '/style.css', '/app.js', '/offline.js', '/sync.js', '/update.js', '/guide.js', '/vendor/qrcode.js', '/manifest.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

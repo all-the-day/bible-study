@@ -13,6 +13,8 @@ on:
       - 'index.html'
       - 'sync.js'
       - 'update.js'
+      - 'guide.js'
+      - 'offline.js'
       - 'manifest.json'
       - 'sw.js'
       - 'capacitor.config.json'
@@ -64,7 +66,7 @@ jobs:
       - name: 准备 web 资源
         run: |
           mkdir -p www/data/lifereading www/data/books www/data/morning
-          cp index.html app.js style.css manifest.json sw.js sync.js update.js offline.js www/
+          cp index.html app.js style.css manifest.json sw.js sync.js update.js offline.js guide.js www/
           cp -r icons www/
           cp -r vendor www/   # 二维码生成库（分享弹窗用；纯本地，无网络依赖）
           # APK 内 manifest 版本用 package.json 值重写（App 内更新检查的本地版本依据；

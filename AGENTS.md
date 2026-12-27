@@ -41,7 +41,7 @@ node scripts/build-apk-local.mjs --install  # 构建完 adb install -r 到已连
 
 ### 架构与数据边界
 
-- 单页运行时为 `index.html` + `style.css` + `app.js` + `sync.js` + `update.js` + `sw.js`；无框架、无打包步骤。`config/android/` 是 CI 注入的原生插件源码，本地不维护 `android/`。
+- 单页运行时为 `index.html` + `style.css` + `app.js` + `sync.js` + `update.js` + `guide.js` + `sw.js`；无框架、无打包步骤。`config/android/` 是 CI 注入的原生插件源码，本地不维护 `android/`。
 - `data/` 大多是生成产物且不入库。经文/生命读经来自兄弟项目 `../bible`，经 `scripts/export*.py` 导出；**不得在 `app.js` 硬编码圣经或书报正文，也不得绕过导出脚本直接改数据库**。
 - **离线数据包（2026-12-20 引入，2026-12-21 改为 5 个大类包）**：`scripts/build-offline.py` 生成 `data/offline.json`（清单）+ `data/offline/`（gz 压缩，~19MB，不入库、部署时随 data/ 上传；现 **5 大类包 = base（2MB 目录/检索）+ bible（3MB，66 卷经文/注解/串珠/纲目）+ lifereading（8.9MB）+ books（83MB）+ morning（0.4MB）**，`packs[]` 里每个 `files` 仍按卷/按辑逐个 gz 存放，只是清单上按大类合并成一个包）。**用户定稿「下载粒度按大类，不要按卷按辑」**（2026-12-21；原 186 细包页面翻太久）。下载任意大类包时若 base 未装自动先带下 base。大包下载仍逐文件、`.tmp` 暂存后逐文件移动到正式路径（非整包原子切换：提交中断可能留下部分替换的旧包；并发下载不同包时先完成者的 prune 可能误删后者的 `.tmp`——已接受的已知限制，暂不修）；单文件仍守 CF 25MB 限（>25MB 的辑跳过）。运行时由 `offline.js` 管理：web 后端 = Cache Storage（`bible-study-offline`，元数据 IndexedDB）+ `app.js` 的 fetch 拦截层；APK 后端 = 原生 `OfflineStore` 插件（`config/android/OfflineStorePlugin.java`，应用私有目录）。加载路径：`withOfflineUrl()` 把 `data/<rel>` 映射成 `data/offline/<rel>.gz`（装了对应包才映射，未装包纯在线）；`selectChapter` 的经文走 `ensureBibleBundleBook`（按卷读四个 gz 包、合并进 `state.bibleText` 等，不再拉 9MB 四件套）；`sw.js` **不再缓存 `/data/*`**（直通网络），核心文件仍网络优先。离线页屏幕是 `state.screen='offline'`（`#/offline`，同 topic 正交，入口在设置「其他 → 离线数据」）。新增数据域/目录时：在 `build-offline.py` 出包、确认 `withOfflineUrl` 的 URL 映射可行、并在 `offline-e2e-test` 里补断言。
 - 阅读器统一经 `enterModule()` 和 `READER_MODULES` 进入；首页、书报合集层、专题页是独立屏幕。新顶层导航入口必须在尾部调用 `syncRoute()`，不要另写 `location.hash`/`history`。
@@ -53,7 +53,7 @@ node scripts/build-apk-local.mjs --install  # 构建完 adb install -r 到已连
 
 - 新样式使用 `:root` 设计 token，禁止新增裸色值/裸字号；主题差异只放 `:root[data-theme=…]` 覆盖块。经典主题是零回归基线，五色标注语义不可改。
 - 移动断点为 `900px`，移动规则只放对应媒体查询。顶栏右侧增加按钮时**不必再调移动端 `.crumb` 的让位值**（2026-11-05 起 crumb 已改回文档流 flex 子项，`left/right` 魔法数退役，见「阅读排版」节）——只需确认 `#settingsBtn` 仍在最右且 44px；正文缩放只作用于白名单，不缩放 UI。
-- 首屏 splash 关键样式同时存在于 `index.html` 内联 CSS 与 `style.css`，修改时两处同步。SW 对核心代码网络优先、`/data/*` 使用 stale-while-revalidate，**跨域请求不代理不缓存**。
+- 首屏 splash 关键样式同时存在于 `index.html` 内联 CSS 与 `style.css`，修改时两处同步。SW 对核心代码网络优先、`/data/*` **直通网络不缓存**（2026-12-20 起；离线包由 offline.js 的 Cache Storage/原生目录管），**跨域请求不代理不缓存**。
 - APK 下载必须走 `ApkInstallerPlugin` 原生 HTTP，不要退回 WebView fetch（CORS 会失败）。`package.json` 与 `manifest.json` 版本必须一致；固定 debug keystore 不可随意更换，否则覆盖安装会失败。
 
 ### 测试与本地环境坑
@@ -102,8 +102,9 @@ node scripts/build-apk-local.mjs --install  # 构建完 adb install -r 到已连
 | `index.html` / `style.css` / `app.js` | 单页应用全部逻辑 |
 | `sync.js` | 标注/笔记云同步客户端（**条目级 v2 协议**：outbox + 增量拉取 + 冲突裁决，见「云同步」节） |
 | `update.js` | App 内检查更新客户端（**阿里云 OSS 清单查版本、GitHub Release 兜底** + 原生下载 APK + 安装；下载走 ApkInstallerPlugin 原生 HTTP，不用 WebView fetch——CORS 根因见「App 内更新」节） |
+| `guide.js` | **新手引导引擎**（2026-12-27，零依赖本地实现，不引第三方库）：`Guide.start({steps,onFinish})` 分步导览（四块半透明遮罩拼缺口高亮 + 气泡 + 上一步/下一步/跳过 + 键盘 →/←/Esc + 锁滚动）；`startHomeGuide()` 首页 2 步导览（搜索框 → 合集块），`maybeAutoStartGuide()` 首次进首页自动弹一次，状态 `LS_GUIDE_SEEN='bible-study.guideSeen'`（纯本地不入云同步，完成/跳过都记）；设置→使用帮助里 `#helpReplayGuide` 重看；`window.BIBLE_SKIP_GUIDE` / `navigator.webdriver`（自动化）默认不自动弹，`window.BIBLE_FORCE_GUIDE=true` 强制。**新增运行时文件已同步四处清单**（index.html script、sw.js ASSETS、deploy.mjs FILES、build-apk.yml 路径清单+cp、build-apk-local.mjs） |
 | `scripts/publish-apk.py` | APK 发布到 OSS 供 App 内更新（`jsd7k2pqxe/bible-study.json` 清单 + `bible-study-v{ver}.bin` 包；先传包后传清单；`.bin` 绕开 OSS 默认域名禁发 APK）。凭据读 `.env.oss`（不入库），依赖 `pip install oss2`。发版后须本地跑一次，详见「App 内更新」节 |
-| `manifest.json` / `sw.js` | PWA 安装与离线缓存（核心代码文件网络优先保证更新即时生效；`/data/*` 数据文件为 **stale-while-revalidate**——先回缓存秒开、后台静默更新，下次访问生效；**跨域请求不代理不缓存**——防 duoban.xyz 同步数据残留 Cache Storage） |
+| `manifest.json` / `sw.js` | PWA 安装与离线缓存（核心代码文件网络优先保证更新即时生效；`/data/*` 一律**直通网络不缓存**——离线包读本机副本由 offline.js 管，未下载的按需在线加载；**跨域请求不代理不缓存**——防 duoban.xyz 同步数据残留 Cache Storage） |
 | `capacitor.config.json` / `package.json` | APK 打包配置（`resources/icon.png` 为图标源；依赖含 `@capacitor/app` 返回键插件，见「路由」节） |
 | `config/android/` | 原生更新插件源码（ApkInstallerPlugin：download 原生下载 + install 安装；MainActivity/file_paths.xml），CI 注入 android/ 工程，不入本地构建 |
 | `scripts/export.py` | 从 `../bible` 导出静态 JSON → `data/` |
@@ -293,7 +294,7 @@ node scripts/build-apk-local.mjs --install  # 构建完 adb install -r 到已连
   移动端额外隐藏「读经|研读」pill，且 `.crumb` 的 `right` 从 210px 收到 56px（没 pill/Aa 了，
   不然长讲次名被无谓截断）。
 - **缓存**：SW 的「跨域请求不代理不缓存」规则已覆盖 OSS，2.4GB 音频不会进 Cache Storage；
-  只有 `data/audio/*.json` 走 `/data/` 的 stale-while-revalidate。
+  `data/audio/*.json` 与其他 `/data/*` 一样直通网络（读已装离线包时走本机副本）。
 - **测试**：`scripts/audio-test.js`（**8778**，16 项）——首页块/单列播放器/抽屉双栏/分组切换/
   切讲次（腓立比书 5 段）/单段讲次无分段列表/真实播放推进/倍速/切段/阅读历史/深链 + 刷新保持/
   首页检索 + 点击跳转/抽屉搜索/移动端单列无溢出 + 抽屉双栏宽度。**断言不依赖真实出声**，

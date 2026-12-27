@@ -407,11 +407,14 @@ function openHelpPopup() {
     <div class="help-li">多设备同步：设置 → 云同步</div>
     <div class="help-li">分享：长按顶栏标题 → 复制链接或扫码，对方打开就是这一章</div>
     <div class="help-li">电脑上按 ←/→ 翻上一章、下一章</div>
+    <div class="help-li"><button class="help-guide-btn" id="helpReplayGuide" type="button">新手引导</button> 回到首页重新看一遍首页导览</div>
     <div class="help-up">
       <div class="help-h">最近更新</div>
       ${upd}
     </div>
   `);
+  const rg = $('helpReplayGuide');
+  if (rg) rg.addEventListener('click', () => { closePopupAll(); if (typeof startHomeGuide === 'function') startHomeGuide({ replay: true }); });
 }
 
 function load(key, fallback) {
@@ -1481,6 +1484,9 @@ async function init() {
   splashHide();   // 启动数据全部就绪，放行首页
   initRoute();      // 深链：带 hash 冷启动直接就位（无 hash = 首页；非法 hash 净化回首页）
   initNativeBack(); // APK：接管 Android 返回键（仅原生生效，浏览器为 no-op）
+  // 新手引导：首次进首页自动导 2 步（已完成/跳过即记 localStorage，不再打扰；
+  // 设置 → 使用帮助 →「新手引导」可随时重看）。guide.js 缺失（旧版本缓存等）时静默跳过。
+  try { if (typeof maybeAutoStartGuide === 'function') maybeAutoStartGuide(); } catch (e) {}
   // 启动后异步刷新公告，不阻塞首屏；结果未到时缓存优先。
   loadAnnouncements().catch(() => {});
   // 更新检查：APK 端启动 ~3s 静默检查（网页版跳过，避免打满 GitHub 配额）；详见 update.js
@@ -1531,6 +1537,7 @@ function pauseAudioForScreen() {
 
 function showHome() {
   saveReadingScroll();   // 离开工作区前先落一次位置（screen 一变就不再记录）
+  if (typeof Guide !== 'undefined' && Guide.isActive()) Guide.finish(false);   // 回首页/切屏时收起引导（防跨屏残留遮挡）
   state.screen = 'home';
   pauseAudioForScreen();
   document.body.classList.add('home');
@@ -2148,6 +2155,11 @@ function syncRoute() {
     if (want === cur) { _routeLastContainer = routeContainer(); return; }
     const container = routeContainer();
     const url = want || (location.pathname + location.search);   // 首页 = 清理 hash 的干净 URL
+    // 帮助重看临时回首页（guide.js showHomeNoPush 把门闩放 :root dataset——微任务里还在）：只 replace 不 push
+    if (document.documentElement.dataset.guideKeepRoute === '1') {
+      delete document.documentElement.dataset.guideKeepRoute;
+      history.replaceState(null, '', url); _routeLastContainer = container; return;
+    }
     if (container && container === _routeLastContainer) history.replaceState(null, '', url);
     else history.pushState(null, '', url);
     _routeLastContainer = container;
@@ -2381,6 +2393,7 @@ function closeHomeSearchForNavigation(skipNextSync = true) {
 }
 
 function handleNativeBack(info) {
+  if (typeof Guide !== 'undefined' && Guide.isActive()) { Guide.finish(false); return; }   // 新手引导：返回键退出
   if (!$('popup').hidden) { closePopup(); return; }                      // 设置/注脚/人物/确认框…（弹窗栈逐层）
   if (_homeSearchOpen) { closeHomeSearchForNavigation(false); return; }   // 消费 search 历史项（replace 根 URL），避免再次返回重开搜索
   if (!$('floatTool').hidden || !$('markTool').hidden) { hideFloatTool(); hideMarkTool(); return; }   // 划词浮动工具栏（瞬态浮层）
@@ -2507,6 +2520,7 @@ function bindKeyNav() {
     if (state.activeModule === 'audio') return;
     const ae = document.activeElement;
     if (ae && ae.closest && ae.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (typeof Guide !== 'undefined' && Guide.isActive()) return;   // 新手引导自己用 ←/→ 翻步
     if (!$('popup').hidden || !$('typoModal').hidden || !$('updateModal').hidden || !$('noteModal').hidden) return;
     const dw = $('navDrawer');
     if (dw && !dw.hidden && dw.classList.contains('open')) return;
@@ -8233,6 +8247,7 @@ function bindDrawerEvents() {
   // 搜索框内先清检索词（业界惯例），再按一次才关抽屉
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if (typeof Guide !== 'undefined' && Guide.isActive()) return;   // 引导层自己处理 Esc（capture 阶段已 stopPropagation）
     const dw = $('navDrawer');
     if (dw.hidden || !dw.classList.contains('open') || isDocked()) return;
     if (!$('popup').hidden) return;
@@ -8453,7 +8468,10 @@ function bindEvents() {  // 首页：合集块点击 + 顶部搜索 + ⌂ 回首
   // 滚动/键盘关闭菜单（移植晨读 §9）
   window.addEventListener('scroll', () => { hideFloatTool(); hideMarkTool(); }, { passive: true });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { hideFloatTool(); hideMarkTool(); cancelNoteEditor(); }
+    if (e.key === 'Escape') {
+      if (typeof Guide !== 'undefined' && Guide.isActive()) return;   // 引导层自己处理 Esc
+      hideFloatTool(); hideMarkTool(); cancelNoteEditor();
+    }
   });
   // 笔记编辑器
   $('noteSave').addEventListener('click', saveNoteEditor);

@@ -86,6 +86,7 @@
   --shadow-overlay: 0 8px 24px rgba(0,0,0,.18);
   --z-topbar: 30; --z-progress: 35; --z-backdrop: 80; --z-dock: 81; --z-floattool: 82;
   --z-overlay: 84; --z-popup: 85; --z-typo: 88; --z-update: 90; --z-toast: 90; --z-splash: 100;
+  --z-guide: 95;   /* 新手引导层：高于弹出层/排版面板/更新弹窗，不压 splash（首屏未放行前不会启动引导） */
   /* UI 字号刻度（现值 1:1；正文阅读字号走 calc(基准×--reading-scale) 白名单，不在此列） */
   --fs-10: 10px; --fs-11: 11px; --fs-12: 12px; --fs-13: 13px; --fs-14: 14px; --fs-15: 15px;
   --fs-16: 16px; --fs-17: 17px; --fs-18: 18px; --fs-20: 20px; --fs-30: 30px; --fs-40: 40px;
@@ -2122,6 +2123,67 @@ mark.sr-hit {
 .help-ver { font-size: var(--fs-12); color: var(--brand-dark); font-weight: 700; margin: 8px 0 3px; }
 .help-up-item { font-size: var(--fs-12); color: var(--text-soft); line-height: 1.7; padding-left: 14px; position: relative; }
 .help-up-item::before { content: '·'; position: absolute; left: 2px; color: var(--text-faint); }
+/* 「新手引导」重看按钮（使用帮助里）：轻量文字按钮，不抢五色/正文视觉 */
+.help-guide-btn {
+  font: inherit; font-size: var(--fs-12); font-weight: 600;
+  color: var(--brand-dark); background: var(--surface-alt);
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  padding: 2px 12px; margin-right: 4px; cursor: pointer;
+}
+.help-guide-btn:hover { border-color: var(--brand); }
+
+/* ── 新手引导层（guide.js）：全屏遮罩 + 挖孔高亮 + 气泡；与主题无关的中性层 ──
+   层级用 --z-guide（95）：高于 popup/typo/update，低于 splash（100）。
+   挖孔不用 box-shadow/mask（部分 WebView/合成层里巨型外阴影不渲染、mask 兼容性差），
+   而是由 4 块半透明遮罩拼出缺口：上/下条 + 左/右条，缺口内目标完全透出且可点。
+   遮罩点击分流（点空白=下一步/点目标=完成本步）见 guide.js 捕获监听。 */
+.guide-layer { position: fixed; inset: 0; z-index: var(--z-guide); }
+.guide-layer[hidden] { display: none; }
+.guide-shade, .guide-shade-t, .guide-shade-b, .guide-shade-l, .guide-shade-r {
+  position: absolute; background: rgba(17, 24, 39, .55);
+}
+.guide-shade { inset: 0; }                    /* 无目标时的整屏遮罩（居中介绍步用） */
+.guide-shade-t { left: 0; right: 0; top: 0; }
+.guide-shade-b { left: 0; right: 0; bottom: 0; }
+.guide-shade-l { left: 0; }
+.guide-shade-r { right: 0; }
+.guide-hole {
+  position: absolute; left: 0; top: 0;
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 2px rgba(var(--brand-rgb), .85);   /* 只做描边（局部阴影稳定渲染） */
+  background: transparent;
+  pointer-events: none;   /* 目标本身保持可读、可点（click 穿透到真实元素）；遮罩点击由 JS 层负责 */
+  transition: transform .18s ease, width .18s ease, height .18s ease;
+}
+.guide-bubble {
+  position: fixed; width: 320px; max-width: calc(100vw - 24px);
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay); padding: 14px 16px;
+  animation: guide-pop .16s ease;
+}
+.guide-bubble.guide-center { top: 50% !important; left: 50% !important; transform: translate(-50%, -50%); }
+.guide-bubble.guide-bottom {
+  left: 0 !important; right: 0; width: auto; max-width: none;
+  margin: 0 12px; border-radius: var(--radius-lg);
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  animation: guide-rise .16s ease;
+}
+.guide-step { font-size: var(--fs-12); color: var(--text-muted); margin-bottom: 4px; }
+.guide-title { font-size: var(--fs-16); font-weight: 700; color: var(--heading); line-height: 1.5; }
+.guide-desc { font-size: var(--fs-13); color: var(--text-soft); line-height: 1.8; margin-top: 4px; }
+.guide-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.guide-spacer { flex: 1; }
+.guide-actions button {
+  font: inherit; font-size: var(--fs-13); border-radius: var(--radius-sm);
+  padding: 6px 14px; cursor: pointer; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-soft);
+}
+.guide-actions .guide-next { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; }
+.guide-actions .guide-skip { background: transparent; border-color: transparent; color: var(--text-muted); padding-left: 2px; }
+@keyframes guide-pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes guide-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+/* 引导打开时的滚动锁：由 JS 调既有 lockScroll() 负责，这里不重复设置 overflow */
 
 /* 更新弹窗「本次更新」（CHANGELOG 用户语言，替代原始提交信息） */
 .update-body .upd-ch { font-size: var(--fs-12); color: var(--brand-dark); font-weight: 700; margin-bottom: 6px; }
