@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 const zlib = require('zlib');
-const { makeOffline, makeApkStore, OFFLINE_PREFIX } = require('../offline.js');
+const { makeOffline, makeApkStore, OFFLINE_PREFIX, GZIP_INFLATE } = require('../offline.js');
 
 function fakeCaches() {
   const maps = new Map();
@@ -209,6 +209,34 @@ async function testInflateFallback() {
     assert.strictEqual(a.chapters[0].content, 'z', '纯 JS inflate 解 JSON 块');
     const b = JSON.parse(await of.decodeText('offline/bible/创.text.json.gz'));
     assert.strictEqual(b['创1:1'], '起初神创造诸天与地', '纯 JS inflate 解中文内容');
+
+    // ---- 块类型覆盖：stored / fixed / dynamic 三种 deflate 块 ----
+    const Z = require('zlib');
+    const stored = Z.gzipSync(Buffer.from('stored-block-payload'), { level: 0 });   // 存储块
+    assert.strictEqual(new TextDecoder().decode(GZIP_INFLATE.gunzip(new Uint8Array(stored))), 'stored-block-payload', '存储块');
+    // 固定霍夫曼：短且不可压缩的随机串通常会落到 fixed 或 dynamic；两种都过一遍
+    const tiny = Z.gzipSync(Buffer.from('abc'), { level: 9 });
+    assert.strictEqual(new TextDecoder().decode(GZIP_INFLATE.gunzip(new Uint8Array(tiny))), 'abc', 'fixed/小 dynamic 块');
+    // 可选头字段：FNAME（gzip.cli 生成为空 → 手动构造）
+    const base = Z.gzipSync(Buffer.from('with-name'));
+    const named = Buffer.concat([base.subarray(0, 3), Buffer.from([base[3] | 8]), base.subarray(4, 10), Buffer.from('x.json\0'), base.subarray(10)]);
+    assert.strictEqual(new TextDecoder().decode(GZIP_INFLATE.gunzip(new Uint8Array(named))), 'with-name', 'FNAME 可选头');
+
+    // ---- 坏数据必须拒绝（不静默返回错数据）----
+    const good = Z.gzipSync(Buffer.from('{ "k": "v" }'));
+    const badCrc = Buffer.from(good); badCrc[badCrc.length - 8] ^= 0xff;
+    assert.throws(() => GZIP_INFLATE.gunzip(new Uint8Array(badCrc)), /CRC32/, 'CRC 篡改应抛错');
+    const badSize = Buffer.from(good); badSize[badSize.length - 4] ^= 0x01;
+    assert.throws(() => GZIP_INFLATE.gunzip(new Uint8Array(badSize)), /ISIZE/, 'ISIZE 篡改应抛错');
+    assert.throws(() => GZIP_INFLATE.gunzip(new Uint8Array(good.slice(0, good.length - 4))), /截断|尾部/, '尾部截断应抛错');
+    assert.throws(() => GZIP_INFLATE.gunzip(new Uint8Array(Buffer.from('not gzip at all!!'))), /gzip/, '非 gzip 应抛错');
+
+    // ---- DecompressionStream 存在但运行失败 → 仍应回退纯 JS ----
+    globalThis.DecompressionStream = class { constructor() { throw new Error('old kernel DS broken'); } };
+    const of2 = makeOffline({ backend: 'web', fetch: makeFetch(server), caches: cachesApi, idb: memMetaStore(), storage: fakeStorage() });
+    await of2.init();
+    await of2.download(pack);
+    assert.strictEqual(JSON.parse(await of2.decodeText('offline/bible/创.text.json.gz'))['创1:1'], '起初神创造诸天与地', 'DS 失败回退纯 JS');
   } finally {
     if (savedDS !== undefined) globalThis.DecompressionStream = savedDS;
   }

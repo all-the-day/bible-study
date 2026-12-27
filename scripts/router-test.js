@@ -265,6 +265,34 @@ async function main() {
   const ok17 = await page.waitForFunction(() => state.screen === 'bookhub' && location.hash === '#/hub', { timeout: 20000 }).then(() => true).catch(() => false);
   console.log('17. 合集层点系列 push + 后退回合集层:', ok17 ? '✓' : '✗');
 
+  // 18. 启动竞态：深链（书报）的 parseRoute 要 await 书报系列索引 → 窗口内用户点了别的模块
+  //     用户的点击优先：最终模块/hash 对齐到用户点的读经，而不是被深链 applyRoute 改回书报。
+  //     用请求拦截把书报索引 JSON 延迟 900ms，制造真实的异步窗口。
+  await page.setRequestInterception(true);
+  const slowBooks = (req) => {
+    const u = req.url();
+    if (u.includes('/data/books/') && u.endsWith('.json')) {
+      setTimeout(() => req.continue(), 900);
+    } else req.continue();
+  };
+  page.on('request', slowBooks);
+  await page.goto(base + '#/book/ni/1/0/0', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  // 等首页合集块出现（此时 initRoute 还在 await 网络）→ 点读经块
+  await page.waitForSelector('#homeGrid .home-block', { timeout: 20000 });
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll('#homeGrid .home-block')].find(x => x.dataset.entry === 'bible');
+    if (b) b.click();
+  });
+  // 等 _routeReady 变 true（initRoute 完成）
+  await page.waitForFunction(() => _routeReady, { timeout: 30000 }).catch(() => {});
+  await waitRouteIdle();
+  await new Promise((r) => setTimeout(r, 300));
+  const r18 = await page.evaluate(() => ({ hash: location.hash, mod: state.activeModule, body: document.body.className }));
+  console.log('18. 启动窗口内点击（用户优先，URL 不被深链覆盖）:',
+    (r18.mod === 'bible' && r18.hash === '#/bible/1/1') ? '✓' : '✗', JSON.stringify(r18));
+  page.off('request', slowBooks);
+  await page.setRequestInterception(false);
+
   console.log('\nJS 错误:', errors.length ? errors : '无');
   await browser.close();
   server.kill();
