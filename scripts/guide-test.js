@@ -34,7 +34,7 @@ async function main() {
     step: document.querySelector('.guide-step')?.textContent || '',
     title: document.querySelector('.guide-title')?.textContent || '',
     holeDisplay: document.querySelector('.guide-hole') ? getComputedStyle(document.querySelector('.guide-hole')).display : null,
-    ls: localStorage.getItem('bible-study.guideSeen'),
+    ls: (() => { const st = JSON.parse(localStorage.getItem('bible-study.guideState') || 'null'); return st && st.home ? '1' : null; })(),
     open: document.body.classList.contains('guide-open'),
     bubbleBottom: !!document.querySelector('.guide-bubble')?.classList.contains('guide-bottom'),
   }));
@@ -257,6 +257,174 @@ async function main() {
     return { dx: Math.abs(h.left - (t.left - 6)), dy: Math.abs(h.top - (t.top - 6)) };
   });
   ok(before.dx < 2 && before.dy < 2 && after.dx < 2 && after.dy < 2, '14. 缩放后高亮框仍对齐目标', JSON.stringify({ before, after }));
+
+  // 15. 阅读器导览（首次主动进入读经模块 → ☰ + 桌面右栏 tab）：只弹一次、完成记 reader 段
+  //    （新 context 全新存储；BIBLE_FORCE_GUIDE 让它绕过 webdriver 门控；不带 hash 打开 → 首页导览先弹）
+  const ctxRd = await browser.createBrowserContext();
+  const rd = await ctxRd.newPage();
+  hookErrors(rd, 'reader-ctx ');
+  await rd.setViewport({ width: 1600, height: 800 });
+  await rd.evaluateOnNewDocument(() => { window.BIBLE_SKIP_UPDATE = true; window.BIBLE_FORCE_GUIDE = true; });
+  await rd.goto('http://127.0.0.1:' + PORT + '/', { waitUntil: 'networkidle0', timeout: 30000 });
+  await rd.waitForSelector('#homeGrid .home-block', { timeout: 15000 });
+  await sleep(1300);
+  // 先关掉首页导览（跳过）
+  const hd1 = await rd.evaluate(() => !document.querySelector('#guideLayer').hidden);
+  if (hd1) { await rd.click('.guide-skip'); await sleep(300); }
+  // 点「读经」块 → 首次主动进入读经 → 500ms 后弹阅读器导览
+  await rd.click('#homeGrid .home-block[data-entry="bible"]');
+  await sleep(1800);
+  const r1 = await rd.evaluate(() => ({
+    visible: !document.querySelector('#guideLayer').hidden,
+    step: document.querySelector('.guide-step')?.textContent || '',
+    title: document.querySelector('.guide-title')?.textContent || '',
+    target: (() => { const t = document.querySelector('.guide-title')?.textContent || ''; return t; })(),
+  }));
+  ok(r1.visible && r1.step === '1 / 2' && r1.title.includes('目录'), '15. 首次进入读经：自动弹阅读器导览第 1 步（☰ 目录）', JSON.stringify(r1));
+  const hole1 = await rd.evaluate(() => {
+    const h = document.querySelector('.guide-hole').getBoundingClientRect();
+    const m = document.querySelector('#menuBtn')?.getBoundingClientRect();
+    if (!m) return { noMenu: true };
+    return { dx: Math.abs(h.left - (m.left - 6)), dy: Math.abs(h.top - (m.top - 6)) };
+  });
+  ok(!hole1.noMenu && hole1.dx < 2 && hole1.dy < 2, '15b. 高亮框对齐 ☰（#menuBtn）', JSON.stringify(hole1));
+  await rd.click('.guide-next'); await sleep(400);
+  const r2 = await rd.evaluate(() => ({ step: document.querySelector('.guide-step')?.textContent || '', title: document.querySelector('.guide-title')?.textContent || '' }));
+  ok(r2.step === '2 / 2' && r2.title.includes('一边读'), '15c. 第 2 步=桌面右栏 tab（一边读，一边查）', JSON.stringify(r2));
+  const hole2 = await rd.evaluate(() => {
+    const h = document.querySelector('.guide-hole').getBoundingClientRect();
+    const t = document.querySelector('#studyTabs')?.getBoundingClientRect();
+    if (!t) return { noTab: true };
+    return { dx: Math.abs(h.left - (t.left - 6)), dy: Math.abs(h.top - (t.top - 6)) };
+  });
+  ok(!hole2.noTab && hole2.dx < 2 && hole2.dy < 2, '15d. 高亮框对齐桌面右栏 tab（#studyTabs）', JSON.stringify(hole2));
+  await rd.click('.guide-next'); await sleep(400);
+  const r3 = await rd.evaluate(() => ({
+    hidden: document.querySelector('#guideLayer').hidden,
+    state: localStorage.getItem('bible-study.guideState'),
+  }));
+  // 严格解析 JSON：reader===1 且 home===1（之前 /reader/ 会被 {"reader":0} 假绿）
+  const r3p = (() => { try { return JSON.parse(r3.state || 'null'); } catch (e) { return null; } })();
+  ok(r3.hidden === true && !!r3p && r3p.reader === 1 && r3p.home === 1, '15e. 完成阅读器导览记 reader=1（home=1）', JSON.stringify(r3p));
+  // 回首页再进读经：不再弹（reader 已记）
+  await rd.click('#homeBtn'); await sleep(600);
+  await rd.click('#homeGrid .home-block[data-entry="bible"]'); await sleep(1500);
+  const r4 = await rd.evaluate(() => ({ hidden: document.querySelector('#guideLayer').hidden }));
+  ok(r4.hidden === true, '15f. 再进读经不再弹阅读器导览');
+  // 刷新后仍不再弹（持久化验证）
+  await rd.reload({ waitUntil: 'networkidle0' });
+  await rd.waitForSelector('#homeGrid .home-block, #menuBtn', { timeout: 15000 });
+  await sleep(1600);
+  const r4b = await rd.evaluate(() => ({ hidden: !document.querySelector('#guideLayer') || document.querySelector('#guideLayer').hidden }));
+  ok(r4b.hidden === true, '15g. 刷新后不再弹阅读器导览');
+
+  // 16. 390px 移动端阅读器导览：第 2 步高亮 pill（#modePill）而不是右栏 tab
+  const ctxRm = await browser.createBrowserContext();
+  const rm = await ctxRm.newPage();
+  hookErrors(rm, 'reader-mobile ');
+  await rm.setViewport({ width: 390, height: 844 });
+  await rm.evaluateOnNewDocument(() => { window.BIBLE_SKIP_UPDATE = true; window.BIBLE_FORCE_GUIDE = true; });
+  await rm.goto('http://127.0.0.1:' + PORT + '/', { waitUntil: 'networkidle0', timeout: 30000 });
+  await rm.waitForSelector('#homeGrid .home-block', { timeout: 15000 });
+  await sleep(1400);
+  if (await rm.evaluate(() => !document.querySelector('#guideLayer').hidden)) { await rm.click('.guide-skip'); await sleep(300); }
+  await rm.click('#homeGrid .home-block[data-entry="bible"]');
+  await sleep(1800);
+  const rm1 = await rm.evaluate(() => ({
+    visible: !document.querySelector('#guideLayer').hidden,
+    step: document.querySelector('.guide-step')?.textContent || '',
+    title: document.querySelector('.guide-title')?.textContent || '',
+  }));
+  await rm.click('.guide-next'); await sleep(400);
+  const rm2 = await rm.evaluate(() => ({
+    step: document.querySelector('.guide-step')?.textContent || '',
+    title: document.querySelector('.guide-title')?.textContent || '',
+    hole: (() => { const h = document.querySelector('.guide-hole').getBoundingClientRect(); const p = document.querySelector('#modePill')?.getBoundingClientRect(); return p ? { dx: Math.abs(h.left - (p.left - 6)), dy: Math.abs(h.top - (p.top - 6)) } : null; })(),
+  }));
+  ok(rm1.visible && rm2.title.includes('读经与研读'), '16. 390px 移动端：第 2 步=「读经与研读一键切换」pill', JSON.stringify({ rm1, rm2 }));
+  ok(rm2.hole && rm2.hole.dx < 2 && rm2.hole.dy < 2, '16b. 移动端高亮框对齐 #modePill', JSON.stringify(rm2.hole));
+
+  // 17. 深链直接落到某章：不弹阅读器导览（用户不是从首页主动进来的）
+  const ctxDl = await browser.createBrowserContext();
+  const dl = await ctxDl.newPage();
+  hookErrors(dl, 'deeplink-ctx ');
+  await dl.setViewport({ width: 1600, height: 800 });
+  await dl.evaluateOnNewDocument(() => { window.BIBLE_SKIP_UPDATE = true; window.BIBLE_FORCE_GUIDE = true; });
+  await dl.goto('http://127.0.0.1:' + PORT + '/#/bible/1/3', { waitUntil: 'networkidle0', timeout: 30000 });
+  await dl.waitForSelector('#verseContainer .vtext, .verse', { timeout: 20000 }).catch(() => {});
+  await sleep(1800);
+  const dl1 = await dl.evaluate(() => ({ hidden: document.querySelector('#guideLayer') ? document.querySelector('#guideLayer').hidden : true }));
+  ok(dl1.hidden === true, '17. 深链落到某章不弹阅读器导览');
+
+  // 18. 旧键迁移：老用户 guideSeen==='1'（无 guideState）→ 视为两段都看过，不再弹任何引导
+  const ctxMig = await browser.createBrowserContext();
+  const mg = await ctxMig.newPage();
+  hookErrors(mg, 'migrate-ctx ');
+  await mg.setViewport({ width: 1600, height: 800 });
+  // 模拟老用户：新页面脚本跑之前先塞旧键 '1'、清掉新键（evaluateOnNewDocument 在导航前注册、页面脚本前执行）
+  await mg.evaluateOnNewDocument(() => {
+    window.BIBLE_SKIP_UPDATE = true; window.BIBLE_FORCE_GUIDE = true;
+    try { localStorage.setItem('bible-study.guideSeen', '1'); localStorage.removeItem('bible-study.guideState'); } catch (e) {}
+  });
+  await mg.goto('http://127.0.0.1:' + PORT + '/', { waitUntil: 'networkidle0', timeout: 30000 });
+  await mg.waitForSelector('#homeGrid .home-block', { timeout: 15000 });
+  await sleep(1600);
+  const mg1 = await mg.evaluate(() => ({
+    homeGuideHidden: !document.querySelector('#guideLayer') || document.querySelector('#guideLayer').hidden,
+    seenHome: typeof guideSeen === 'function' ? guideSeen('home') : null,
+    seenReader: typeof guideSeen === 'function' ? guideSeen('reader') : null,
+    state: localStorage.getItem('bible-study.guideState'),
+  }));
+  const mg1p = (() => { try { return JSON.parse(mg1.state || 'null'); } catch (e) { return null; } })();
+  ok(mg1.homeGuideHidden === true && mg1.seenHome === true && mg1.seenReader === true && !!mg1p && mg1p.home === 1 && mg1p.reader === 1,
+    '18. 旧键 guideSeen=1 迁移为 home+reader=1 并落盘（老用户不再弹）', JSON.stringify(mg1));
+  // 进读经也不弹阅读器导览
+  await mg.click('#homeGrid .home-block[data-entry="bible"]'); await sleep(1600);
+  const mg2 = await mg.evaluate(() => ({ hidden: !document.querySelector('#guideLayer') || document.querySelector('#guideLayer').hidden }));
+  ok(mg2.hidden === true, '18b. 迁移后进读经不再弹阅读器导览');
+
+  // 19. 新用户：旧键必须为 null（不被误判成已看过）
+  const ctxNew = await browser.createBrowserContext();
+  const nw = await ctxNew.newPage();
+  hookErrors(nw, 'newuser-ctx ');
+  await nw.setViewport({ width: 1600, height: 800 });
+  await nw.evaluateOnNewDocument(() => { window.BIBLE_SKIP_UPDATE = true; window.BIBLE_FORCE_GUIDE = true; });
+  await nw.goto('http://127.0.0.1:' + PORT + '/', { waitUntil: 'networkidle0', timeout: 30000 });
+  await nw.waitForSelector('#homeGrid .home-block', { timeout: 15000 });
+  await sleep(1500);
+  const nw1 = await nw.evaluate(() => ({
+    old: localStorage.getItem('bible-study.guideSeen'),
+    seenHomeBefore: typeof guideSeen === 'function' ? guideSeen('home') : null,
+    guideVisible: !document.querySelector('#guideLayer').hidden,
+  }));
+  ok(nw1.old === null && nw1.seenHomeBefore === false && nw1.guideVisible === true, '19. 新用户旧键为 null → 未被误判已看过，首页导览照常弹', JSON.stringify(nw1));
+
+  // 20. CR should-fix 1 回归：从带 hash 的页面主动进入读经，也要弹阅读器导览（不再被旧 hash 误拦）
+  const ctxH = await browser.createBrowserContext();
+  const hp = await ctxH.newPage();
+  hookErrors(hp, 'hash-ctx ');
+  await hp.setViewport({ width: 1600, height: 800 });
+  await hp.evaluateOnNewDocument(() => { window.BIBLE_SKIP_UPDATE = true; window.BIBLE_FORCE_GUIDE = true; });
+  await hp.goto('http://127.0.0.1:' + PORT + '/', { waitUntil: 'networkidle0', timeout: 30000 });
+  await hp.waitForSelector('#homeGrid .home-block', { timeout: 15000 });
+  await sleep(1400);
+  if (await hp.evaluate(() => !document.querySelector('#guideLayer').hidden)) { await hp.click('.guide-skip'); await sleep(300); }
+  // 先主动进一个别的模块（生命读经），此时 URL 带 hash（#/lr/...）
+  await hp.click('#homeGrid .home-block[data-entry="lifereading"]');
+  await sleep(1200);
+  const hBefore = await hp.evaluate(() => ({ hash: location.hash, mod: document.body.className.match(/body-mod-\w+/)?.[0] }));
+  // 回首页，再点「读经」块 → 应弹阅读器导览
+  await hp.click('#homeBtn'); await sleep(600);
+  await hp.click('#homeGrid .home-block[data-entry="bible"]');
+  await sleep(1800);
+  const hAfter = await hp.evaluate(() => ({
+    visible: !document.querySelector('#guideLayer') ? false : !document.querySelector('#guideLayer').hidden,
+    title: document.querySelector('.guide-title')?.textContent || '',
+    hash: location.hash,
+    mod: document.body.className.match(/body-mod-\w+/)?.[0],
+  }));
+  ok(hBefore.mod === 'body-mod-lifereading' && hAfter.visible && hAfter.title.includes('目录') && hAfter.mod === 'body-mod-bible',
+    '20. 从带 hash 的页面主动进读经 → 阅读器导览照常弹', JSON.stringify({ hBefore, hAfter }));
 
   // 汇总
   console.log('\n' + (fail === 0 ? 'ALL PASS' : 'FAIL') + ` (${pass} pass, ${fail} fail)`);

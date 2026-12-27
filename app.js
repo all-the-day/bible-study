@@ -407,7 +407,7 @@ function openHelpPopup() {
     <div class="help-li">多设备同步：设置 → 云同步</div>
     <div class="help-li">分享：长按顶栏标题 → 复制链接或扫码，对方打开就是这一章</div>
     <div class="help-li">电脑上按 ←/→ 翻上一章、下一章</div>
-    <div class="help-li"><button class="help-guide-btn" id="helpReplayGuide" type="button">新手引导</button> 回到首页重新看一遍首页导览</div>
+    <div class="help-li"><button class="help-guide-btn" id="helpReplayGuide" type="button">新手引导</button> 回到首页重新看一遍首页导览；<button class="help-guide-btn" id="helpReplayReaderGuide" type="button">阅读器导览</button> 看顶栏按钮（☰ 目录 / 研读切换）</div>
     <div class="help-up">
       <div class="help-h">最近更新</div>
       ${upd}
@@ -415,6 +415,12 @@ function openHelpPopup() {
   `);
   const rg = $('helpReplayGuide');
   if (rg) rg.addEventListener('click', () => { closePopupAll(); if (typeof startHomeGuide === 'function') startHomeGuide({ replay: true }); });
+  const rg2 = $('helpReplayReaderGuide');
+  if (rg2) rg2.addEventListener('click', () => {
+    closePopupAll();
+    if (typeof startReaderGuideSoon === 'function') { startReaderGuideSoon({ replay: true }); return; }
+    if (typeof startReaderGuide === 'function' && state.screen === 'work' && state.activeModule === 'bible') startReaderGuide({ replay: true });
+  });
 }
 
 function load(key, fallback) {
@@ -2945,6 +2951,11 @@ async function enterModule(id, opts) {
   // initRoute 的异步窗口里用户点了模块（_routeReady 仍 false、且不是 applyRoute 自己在就位）：
   // 用户的点击优先，记下来让 initRoute 别再拿深链把界面改回去（见 initRoute 的 _routeDeferred 分支）
   if (!_routeReady && !_routeApplying) _routeDeferred = true;
+  // 阅读器新手导览：首次**主动**进入读经模块（不是 applyRoute 深链就位——那条路 _routeApplying=true）
+  // 时自动弹一次（☰ + pill/右栏）。首页导览管选入口，这段管会读会查（Kimi 顾问结论）。
+  if (id === 'bible' && !_routeApplying && typeof maybeAutoStartReaderGuide === 'function') {
+    try { maybeAutoStartReaderGuide(); } catch (e) {}
+  }
 }
 
 // 首页合集块点击委托 + 顶部搜索
