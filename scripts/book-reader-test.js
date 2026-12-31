@@ -226,33 +226,71 @@ async function main() {
       // 回退路径整体偏一位，点击跳错标题。bio 第2本第1章正是「开头有书名+章名两行」的样本。
       // 注意不能 delete 整个系列缓存——renderMain 会 await ensureBookOutline 重新 fetch 回来，
       // 那样仍走策展路径，断言会假绿（CR 2026-11-03 实测：54/54 策展 vs 66/66 回退）。
-      await page.evaluate(() => openBookChapter(1, 1, 0, 'bio'));
-      await new Promise((r) => setTimeout(r, 2500));
+      // 9d. 源站 HTML cn 标题（srcheads 契约 {h, n}）
+      await page.evaluate(() => openBookChapter(1, 8, 7, 'jh'));
+      await new Promise((r) => setTimeout(r, 2000));
       await page.evaluate(async () => {
-        state.bookOutlines.bio = { 1: {} };         // 已加载但本章无键 → 真回退
+        state.bookOutlines.jh = { 1: { '8:7': [{ t: '机器草案项', l: 1 }] } };
+        state.bookSrcHeads.jh = { 1: { '8:7': { h: [{ t: '新约信徒个个都当是福音祭司', l: 1 }], n: [{ t: '壹 到初信者家中同他们聚会', l: 1 }] } } };
+        state.bookSideTabPinned = false;
+        state.bookSideTab = 'outline';
         await READER_MODULES.books.renderMain();
-        READER_MODULES.books.renderSide();
+        await READER_MODULES.books.renderSide();
       });
-      await new Promise((r) => setTimeout(r, 800));
+      await new Promise((r) => setTimeout(r, 300));
       const r9d = await page.evaluate(() => {
         const tocEls = [...document.querySelectorAll('#bookSide .lr-toc-item')];
-        if (tocEls.length < 2) return { toc: tocEls.length, heads: 0 };
-        tocEls[1].click();
-        const hit = document.getElementById(tocEls[1].dataset.target);
+        const targetItem = tocEls[0];
+        if (targetItem) targetItem.click();
+        const hit = targetItem ? document.getElementById(targetItem.dataset.target) : null;
+        const heads = [...document.querySelectorAll('#bookMain .bk-head')].map(e => e.textContent.trim());
         return {
-          toc: tocEls.length,
-          heads: document.querySelectorAll('#bookMain .bk-head').length,
-          tocFirst: tocEls[0].textContent,
-          tocSecond: tocEls[1].textContent,
+          tocCount: tocEls.length,
+          tocText: targetItem ? targetItem.textContent : '',
+          hasBoldBoth: heads.includes('新约信徒个个都当是福音祭司') && heads.includes('壹 到初信者家中同他们聚会'),
+          hasDraft: heads.includes('机器草案项'),
           hitText: hit ? hit.textContent : '',
         };
       });
-      const ok9d = r9d.toc > 1 && r9d.toc === r9d.heads &&
-        r9d.tocFirst !== '世界基督教历史故事' && r9d.tocFirst !== '第一章 初期教会史' &&
-        r9d.hitText && r9d.tocSecond.startsWith(r9d.hitText);
-      console.log('9d. 纲目(回退路径+锚点对齐):', ok9d ? '✓' : '✗',
-        '| 纲目', r9d.toc, '条 | 正文标题', r9d.heads, '个 | 首条:', r9d.tocFirst,
-        '| 点第2条「' + r9d.tocSecond + '」→ 命中「' + r9d.hitText + '」');
+      console.log('9d. 源站 cn 标题优先于机器草案(h进TOC+n正文加粗+锚点精准):',
+        r9d.tocCount === 1 && r9d.tocText === '新约信徒个个都当是福音祭司' && r9d.hasBoldBoth && !r9d.hasDraft && r9d.hitText === r9d.tocText ? '✓' : '✗',
+        JSON.stringify(r9d));
+
+      // 9e. 真实 srcheads 数据验收：jh 1:8:8《恢复新约福音祭司的体系》右栏含「圣徒建造基督身体的四大步骤」
+      await page.evaluate(() => openBookChapter(1, 8, 8, 'jh'));
+      await new Promise((r) => setTimeout(r, 2500));
+      await page.evaluate(async () => {
+        delete state.bookSrcHeads.jh;
+        await ensureBookSrcHeads('jh', 1);
+        state.bookSideTabPinned = false; state.bookSideTab = 'outline';
+        await READER_MODULES.books.renderMain();
+        await READER_MODULES.books.renderSide();
+      });
+      const r9e = await page.evaluate(() => ({
+        toc: [...document.querySelectorAll('#bookSide .lr-toc-item')].map(e => e.textContent),
+      }));
+      const cite = await page.evaluate(() => {
+        const meta = seriesMeta('jh'), metaVol = meta.volumes[0];
+        return bookWorkTitle(meta.name, metaVol.title, metaVol.books[8].title, '·');
+      });
+      console.log('9e. 真实源站数据 jh 8:8 含「圣徒建造基督身体的四大步骤」+ 出处无重复:',
+        r9e.toc.includes('圣徒建造基督身体的四大步骤') && cite === '教会与事奉类·新约福音的祭司' ? '✓' : '✗',
+        '| 出处=' + cite, '| TOC条数=' + r9e.toc.length);
+
+      // 9f. 非 ezoe 系列（倪文集 ni）不受 srcheads 影响，原人工策展照旧
+      await page.evaluate(() => openBookChapter(1, 0, 1, 'ni'));
+      await new Promise((r) => setTimeout(r, 2000));
+      await page.evaluate(async () => {
+        state.bookSrcHeads.ni = { 1: { '0:1': { h: [{ t: '假标题不应出现', l: 1 }], n: [] } } };
+        state.bookSideTabPinned = false; state.bookSideTab = 'outline';
+        await READER_MODULES.books.renderMain();
+        await READER_MODULES.books.renderSide();
+      });
+      await new Promise((r) => setTimeout(r, 300));
+      const niProtected = await page.evaluate(() =>
+        document.querySelector('#bookSide .lr-toc-item')?.textContent === '与神和好的地方' &&
+        ![...document.querySelectorAll('#bookSide .lr-toc-item')].some(e => e.textContent === '假标题不应出现'));
+      console.log('9f. 非 ezoe 系列（ni 人工策展）不受源站回退影响:', niProtected ? '✓' : '✗');
     }
   }
 

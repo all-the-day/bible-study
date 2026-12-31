@@ -189,6 +189,25 @@ async function main() {
   }));
   console.log('7. 回首页再进恢复:', r7.periodName === '国殇节国际相调特会' && r7.crumb.includes('第2篇') ? '✓' : '✗', '|', r7.crumb);
 
+  // 8. 听抄专属长短句小标题（scanMorningHeadings）：六月半年度训练第 1 篇补识「我们学基督，就是借着吃基督而被基督顶替」，
+  //    纯经文引文「“救主以色列的神啊…”」在第 2 篇不误加粗（放在末尾，不影响前面按默认期断言的步骤）
+  await page.evaluate(() => openMorningArticle('2026-04', 1));
+  await page.waitForFunction(() =>
+    document.querySelector('#morningMain .morning-content')?.dataset.period === '2026-04' &&
+    [...document.querySelectorAll('#morningMain .morning-head')].some(e => e.textContent.includes('我们学基督，就是借着吃基督')), { timeout: 10000 });
+  const r8a = await page.evaluate(() => ({
+    period: document.querySelector('#morningMain .morning-content')?.dataset.period,
+    has: [...document.querySelectorAll('#morningMain .morning-head')].some(e => e.textContent.trim() === '我们学基督，就是借着吃基督而被基督顶替'),
+  }));
+  console.log('8a. 听抄长句小标题补识(2026-04 第1篇):', r8a.period === '2026-04' && r8a.has ? '✓' : '✗', '| period:', r8a.period);
+  await page.evaluate(() => openMorningArticle('2026-04', 2));
+  await page.waitForFunction(() =>
+    document.querySelector('#morningMain .morning-content')?.dataset.chapter === '2' &&
+    document.querySelectorAll('#morningMain .morning-head').length > 0, { timeout: 10000 });
+  const r8b = await page.evaluate(() =>
+    [...document.querySelectorAll('#morningMain .morning-head')].some(e => e.textContent.trim() === '“救主以色列的神啊，你实在是自隐的神”'));
+  console.log('8b. 听抄经文引文不误判为小标题:', !r8b ? '✓' : '✗');
+
   console.log('\nJS 错误:', errors.length ? errors : '无');
   await browser.close();
   server.kill();

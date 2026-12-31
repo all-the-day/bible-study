@@ -34,7 +34,7 @@ data/books/outline/{系列}-{辑}.json 生成产物（不入库；deploy.mjs 同
     （如第十七篇肆底下的一~十），`label` 是去掉正文后的显示名。
 - **章级三态**：有条目 = 策展纲目（同时取代该章运行时识别）；
   `[]` = 已审阅且确无纲目（**并压制该章 `detectLrHeading` 误报**，如读经计划表章）；
-  键缺失 = 未策展（前端回退 `detectLrHeading`，即改造前行为）。
+  键缺失 = 未策展（非 ezoe 系列前端回退 `detectLrHeading`；ezoe 的 7 个源系列另有源站原生标签产物 `data/books/srcheads/`，在 `resolveBookHeadingSource` 中优先于本文件中的机器草案：右栏只列源站 `cn` 小标题树，正文额外加粗 `l` 编号大纲行。人工策展仍仅倪文集前两本）。
 - **层级 1–4**（语义层级，非格式层级）：1=篇内主级、2=次级、3=三级、4=极少数深层。
   与样式类的映射：`lr-toc-l{1..4}`（纲目缩进）、`bk-head lr-h{1..4}`（正文标题字号）。
 
@@ -154,9 +154,8 @@ python scripts/build-book-outlines.py gospel                         # 校验 + 
 - `ensureBookOutline(series, volume)`：懒加载 `data/books/outline/{series}-{辑}.json`，
   404/失败按「本辑未策展」缓存空表（整辑回退识别，不重复请求）；`bookOutlineFor()` 取本章
   （数组=已策展、`[]`=显式压制、null=未策展）；
-- `renderBookContent` 新增 `outline`/`idPrefix` 参数：有策展数据时**完全取代**
-  `detectLrHeading`（指针顺序游走，当前条失配时允许前跳自愈），标题 div 得
-  `id = bkh-{辑}-{书}-{章}-{序号}`；无数据回退原识别；
+- `renderBookContent` 新增 `outline`/`idPrefix` 参数：有策展数据时**完全取代**运行时识别（策展路径按指针顺序游走，当前条失配时允许前跳自愈），标题 div 得
+  `id = bkh-{辑}-{书}-{章}-{序号}`；键缺失（未策展）非 ezoe 系列回退 `detectLrHeading`（与原行为一致）；源站标题系列（`SRCHEAD_SERIES`）优先由 `srcheads` 提供标题；
 - `renderBookOutline`：条目 `l`/`t`/`p`/`label` 渲染 `.lr-toc-item` + `bindLrOutlineSpy`
   滚动高亮（与 lr 共用 `_lrSpy` 句柄，books 模块 `onLeave` 负责解绑）；
 - **预热**：书报模块 `enter()` 里 `await ensureBookOutline(...)`——`enterModule` 的

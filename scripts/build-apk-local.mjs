@@ -114,6 +114,13 @@ function prepareWww() {
       if (f.endsWith(".json")) cpSync(join(DATA, "books", "outline", f), join(wd, "books", "outline", f));
     }
   }
+  // 书报未策展章源站原生小标题（srcheads）
+  if (existsSync(join(DATA, "books", "srcheads"))) {
+    mkdirSync(join(wd, "books", "srcheads"), { recursive: true });
+    for (const f of readdirSync(join(DATA, "books", "srcheads"))) {
+      if (f.endsWith(".json")) cpSync(join(DATA, "books", "srcheads", f), join(wd, "books", "srcheads", f));
+    }
+  }
   // 听抄：index + 各期
   mkdirSync(join(wd, "morning"), { recursive: true });
   cpSync(join(DATA, "morning", "index.json"), join(wd, "morning", "index.json"));

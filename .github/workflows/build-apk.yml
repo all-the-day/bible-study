@@ -151,6 +151,17 @@ jobs:
             done
           done
           echo "outline: $(ls www/data/books/outline/ 2>/dev/null | wc -l) 个文件"
+          # 书报未策展章源站原生小标题（scripts/build-book-srcheads.py 产物，按内容校验防 SPA fallback）
+          mkdir -p www/data/books/srcheads
+          for sid in $(python3 -c "import json; print(' '.join(s['id'] for s in json.load(open('www/data/books/index.json'))['series']))"); do
+            if [ -f "www/data/books/$sid.json" ]; then
+              for v in $(python3 -c "import json; print(' '.join(str(i) for i in range(1, len(json.load(open('www/data/books/$sid.json')).get('volumes', [])) + 1)))"); do
+                $CURL "$BASE/books/srcheads/$sid-$v.json" -o "www/data/books/srcheads/$sid-$v.json"
+                python3 -c "import json,sys; json.load(open(sys.argv[1]))" "www/data/books/srcheads/$sid-$v.json" 2>/dev/null || rm -f "www/data/books/srcheads/$sid-$v.json"
+              done
+            fi
+          done
+          echo "srcheads: $(ls www/data/books/srcheads/ 2>/dev/null | wc -l) 个文件"
           # 听抄：期索引 → 各期内容
           $CURL "$BASE/morning/index.json" -o "www/data/morning/index.json"
           check_json "www/data/morning/index.json"

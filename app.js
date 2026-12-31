@@ -87,6 +87,8 @@ const state = {
   bookVolumes: {},       // {series: {volume: {volume, books}}} 按系列+辑内容缓存（懒加载）
   bookOutlines: {},      // {series: {volume: {"书:章": [纲目条目]}}} 纲目策展数据缓存（懒加载，docs/book-outline-playbook.md）
   bookOutlinePending: {},// 纲目文件在途去重（同 bookVolPending）
+  bookSrcHeads: {},      // {series: {volume: {"书:章": [源站 cn1 标题字符串]}}} 源站原生小标题（仅未策展章回退用）
+  bookSrcHeadsPending: {},// srcheads 在途去重
   bookSeriesIndex: null, // data/books/index.json 系列清单（懒加载）
   bookNumbers: null,      // data/books/numbers.json（{series:[[vol,book,num]]}，源侧真实编号）
   bookSearchIndex: null,  // 全部系列元数据就绪后一次构建的章级索引
@@ -2757,7 +2759,10 @@ const READER_MODULES = {
       if (!vol) { showToast('该辑数据缺失'); return; }
       // 纲目策展数据预热：enterModule 的 renderMain/renderSide 是 Promise.all 并发分发，
       // 不预热则右栏会早于主区的懒加载完成、回退成 detectLrHeading 结果（2026-11-02 深链实测竞态）
-      await ensureBookOutline(state.bookSeries, state.bookVolume);
+      await Promise.all([
+        ensureBookOutline(state.bookSeries, state.bookVolume),
+        ensureBookSrcHeads(state.bookSeries, state.bookVolume),
+      ]);
       const metaVol = state.bookMeta && state.bookMeta.volumes[state.bookVolume - 1];
       if (metaVol && state.bookBook >= metaVol.books.length) { state.bookBook = 0; state.bookChapter = 0; }
       const book = vol.books[state.bookBook];
@@ -4552,7 +4557,7 @@ function annGroupLabel(a) {
     const meta = seriesMeta(a.series);
     const metaVol = meta ? meta.volumes[a.volume - 1] : null;
     const metaBook = metaVol && metaVol.books[a.book];
-    return metaBook ? `${(meta && meta.name) || a.series} · ${metaVol.title} · ${metaBook.title}`
+    return metaBook ? bookWorkTitle((meta && meta.name) || a.series, metaVol.title, metaBook.title, ' · ')
       : `${a.series} · 卷${a.volume} · 书${a.book + 1}`;
   }
   if (a.type === 'morning') {
@@ -4646,7 +4651,7 @@ function groupHl(list) {
       const meta = seriesMeta(series);
       const metaVol = meta ? meta.volumes[+volume - 1] : null;
       const metaBook = metaVol && metaVol.books[+book];
-      const label = metaBook ? `${(meta && meta.name) || series} · ${metaVol.title} · ${metaBook.title}` : `${series} · 卷${volume} · 书${+book + 1}`;
+      const label = metaBook ? bookWorkTitle((meta && meta.name) || series, metaVol.title, metaBook.title, ' · ') : `${series} · 卷${volume} · 书${+book + 1}`;
       groups.push({ label, items: byKey[k].sort((x, y) => (x.chapter - y.chapter) || (x.start - y.start)) });
     });
   }
@@ -5142,7 +5147,7 @@ function notesGroupLabel(g) {
     const meta = seriesMeta(g.series || state.bookSeries);
     const v = meta && meta.volumes[g.volume - 1];
     const b = v && v.books && v.books[g.book];
-    return `${(meta && meta.name) || '书报'} · ${v ? v.title : '卷' + g.volume} · ${b ? b.title : '书' + (g.book + 1)}`;
+    return bookWorkTitle((meta && meta.name) || '书报', v ? v.title : '卷' + g.volume, b ? b.title : '书' + (g.book + 1), ' · ');
   }
   if (g.type === 'morning') {
     const t = state.morningIndex && state.morningIndex.trainings.find(x => x.id === g.period);
@@ -6200,6 +6205,12 @@ async function ensureBookMeta() {
 // 缓存未命中返回 null，调用方走“卷N书N”兜底，下次预取完成后重渲染即恢复。
 // 结构约定：{name, volumes: [{title, books: [{title, chapters: [标题]}]}]}——十二篮等
 // 无书级系列的 books 每辑一个条目（title=辑名、chapters=篇标题列表），复用同一结构
+// 书报出处三段拼接：单卷系列的卷名常与系列名同名（如「教会与事奉类」），相邻去重防「教会与事奉类·教会与事奉类·…」
+function bookWorkTitle(metaName, volTitle, bookTitle, sep = '·') {
+  const m = metaName || '';
+  const v = (volTitle && volTitle !== m) ? volTitle : '';   // 仅省略与系列名同名的单卷卷名
+  return [m, v, bookTitle || ''].filter(Boolean).join(sep);
+}
 function seriesMeta(series) {
   if (!series) return null;
   if (state.bookMeta && state.bookMetaSeries === series) return state.bookMeta;
@@ -6283,7 +6294,7 @@ async function bookAnnLabel(series, volume, book, chapterSuffix) {
   const metaVol = meta ? meta.volumes[+volume - 1] : null;
   const metaBook = metaVol && metaVol.books[+book];
   if (metaBook) {
-    const head = `${(meta && meta.name) || series} · ${metaVol.title} · ${metaBook.title}`;
+    const head = bookWorkTitle((meta && meta.name) || series, metaVol.title, metaBook.title, ' · ');
     return chapterSuffix ? `${head}${chapterSuffix}` : head;
   }
   const fallback = `${series} · 卷${volume} · 书${+book + 1}`;
@@ -6321,6 +6332,54 @@ function bookOutlineFor(series, volume, book, chapter) {
   return Object.prototype.hasOwnProperty.call(doc, key) ? doc[key] : null;
 }
 
+// 源站原生小标题（ezoe cn1，历史 `####` 标记还原）：scripts/build-book-srcheads.py 产物 → data/books/srcheads/{系列}-{辑}.json
+// 404/失败缓存空表（不阻塞正文渲染）。仅在「未策展」回退分支使用，不覆盖策展与显式空。
+async function ensureBookSrcHeads(series, volume) {
+  const cache = (state.bookSrcHeads[series] = state.bookSrcHeads[series] || {});
+  if (cache[volume]) return cache[volume];
+  const pk = series + ':' + volume;
+  if (state.bookSrcHeadsPending[pk]) return state.bookSrcHeadsPending[pk];
+  const p = (async () => {
+    try {
+      const data = await fetchJSON(`data/books/srcheads/${series}-${volume}.json`);
+      cache[volume] = data && data.chapters ? data.chapters : {};
+    } catch (e) {
+      cache[volume] = {};
+    } finally {
+      delete state.bookSrcHeadsPending[pk];
+    }
+    return cache[volume];
+  })();
+  state.bookSrcHeadsPending[pk] = p;
+  return p;
+}
+function bookSrcHeadsFor(series, volume, book, chapter) {
+  const doc = state.bookSrcHeads[series] && state.bookSrcHeads[series][volume];
+  if (!doc) return null;
+  const key = `${book}:${chapter}`;
+  const val = Object.prototype.hasOwnProperty.call(doc, key) ? doc[key] : null;
+  if (!val || typeof val !== 'object') return null;
+  return (Array.isArray(val.h) && val.h.length) || (Array.isArray(val.n) && val.n.length) ? val : null;
+}
+
+// 统一决定本章标题源（主区 renderBookMain 与右栏 renderBookSide 共用）：
+// 仅 ezoe 源系列（jh/zj/gospel/reading/periodicals/misc/bio）启用源站标题（srcheads 原生 cn/l 标签还原）；
+// ni 等非 ezoe 系列完全按原策展（outline 机器草案或人工策展、null 回退 detectLrHeading）。
+// 启用源站原生标题（srcheads）的 21 个系列：7 个 ezoe 系 + 14 个源 <b> 标签清晰的灵粮系；
+// ni（前两本人工策展）/ zlkc / zlyd / sjyn / zjgs / hhls / sl / xyzl / tllc / hmgq / xblm 等保留原策展
+const SRCHEAD_SERIES = new Set(['jh', 'zj', 'gospel', 'reading', 'periodicals', 'misc', 'bio',
+  'slat', 'fuyintiandi', 'sg', 'th', 'jd', 'sjzl', 'smkc', 'jkhy', 'zlzt', 'zlpz', 'kdyf', 'jpl', 'zsxx', 'cqxl']);
+function hasBookSrcHeads(srcHeads) {
+  return !!(srcHeads && typeof srcHeads === 'object' &&
+    ((Array.isArray(srcHeads.h) && srcHeads.h.length > 0) || (Array.isArray(srcHeads.n) && srcHeads.n.length > 0)));
+}
+function resolveBookHeadingSource(series, volume, bookIdx, chIdx, outline, srcHeads) {
+  if (!SRCHEAD_SERIES.has(series) || !hasBookSrcHeads(srcHeads)) return { outline, srcHeads: null };
+  // 原策展显式空 []（已审阅确无纲目）继续压制右栏 TOC（防问答/灵修表单栏目标签如「答：/填空：」混入纲目），
+  // 但保留 srcHeads 供正文编号大纲行 n 加粗使用（CR 2026-12-31 worker 复核 P2-3）。
+  if (Array.isArray(outline) && outline.length === 0) return { outline: [], srcHeads };
+  return { outline: null, srcHeads };
+}
 async function ensureBookVolume(volume) {
   const key = state.bookSeries;
   const vols = (state.bookVolumes[key] = state.bookVolumes[key] || {});
@@ -6359,12 +6418,30 @@ async function ensureBookVolume(volume) {
 // 返回 [{line, level, text}]，line = content 行下标；跳过逻辑与标题判定都在这里。
 // outline：策展数据（数组；空数组=显式压制该章识别，见 docs/book-outline-playbook.md）；
 //          null=未策展，回退 detectLrHeading；idPrefix 只给正文用（TOC 用数组下标取同一前缀）。
-function collectBookHeadings(content, chapterTitle, bookTitle, outline) {
+function collectBookHeadings(content, chapterTitle, bookTitle, outline, srcHeads) {
+  // 源站原生标题存在时直接走源站（srcHeads.h 进右栏纲目，level 1-4）；
+  // 否则 outline 数组按原策展（空数组 [] = 显式空压制），outline 为 null 回退 detectLrHeading（非 ezoe 未策展章）。
+  const srcTocActive = srcHeads && Array.isArray(srcHeads.h) && srcHeads.h.length > 0;
+  if (srcTocActive && !(Array.isArray(outline) && outline.length === 0)) return collectBookSrcHeadings(content, chapterTitle, bookTitle, srcHeads);
   const lines = (content || '').split('\n');
   const norm = (s) => (s || '').replace(/[\s\u3000]/g, '');
   const skipTitles = new Set([norm(chapterTitle), norm(bookTitle)]);
+  if (!outline || srcHeads) {
+    if (srcHeads) return [];   // srcHeads 只有 n 无 h（或显式空 []）：TOC 空，n 由 renderBookContent 额外加粗
+    const out = [];
+    let leading = true;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.trim() === '') continue;
+      if (leading && skipTitles.has(norm(line))) continue;
+      leading = false;
+      const h = detectLrHeading(line);
+      if (h) out.push({ line: i, level: h.level, text: line.trim() });
+    }
+    return out;
+  }
   let leading = true;
-  let hi = 0;   // 策展纲目指针（顺序游走）
+  let hi = 0;
   const out = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -6373,36 +6450,69 @@ function collectBookHeadings(content, chapterTitle, bookTitle, outline) {
     leading = false;
     const t = line.trim();
     let hit = null;
-    if (outline) {
-      // 策展数据完全取代运行时识别；当前条不匹配本行时，若后续条能匹配则前跳指针
-      // （正文因导出清洗漂移时的自愈，避免后半程纲目整体丢失）
-      while (hi < outline.length && !hit) {
-        const e = outline[hi];
-        if (e.t ? t === e.t : t.startsWith(e.p)) { hit = e; hi++; break; }
-        let jump = -1;
-        for (let k = hi + 1; k < outline.length; k++) {
-          const e2 = outline[k];
-          if (e2.t ? t === e2.t : t.startsWith(e2.p)) { jump = k; break; }
-        }
-        if (jump < 0) break;
-        hi = jump;
+    while (hi < outline.length && !hit) {
+      const e = outline[hi];
+      if (e.t ? t === e.t : t.startsWith(e.p)) { hit = e; hi++; break; }
+      let jump = -1;
+      for (let k = hi + 1; k < outline.length; k++) {
+        const e2 = outline[k];
+        if (e2.t ? t === e2.t : t.startsWith(e2.p)) { jump = k; break; }
       }
-    } else {
-      const h = detectLrHeading(line);
-      if (h) hit = { l: h.level };
+      if (jump < 0) break;
+      hi = jump;
     }
     if (hit) out.push({ line: i, level: hit.l, text: hit.label || hit.t || hit.p || t });
   }
   return out;
 }
 
+// 源站原生标题回退（srcHeads 格式 {h:[{t,l}], n:[{t,l}]}，由 build-book-srcheads.py 按源站 cn*/l* 标签生成）：
+// h（cn* 无编号加粗小标题）进右栏纲目（level = l，即 1/2/3/4）；
+// n（l1-l4 编号大纲行）不进纲目，只在正文按 level 加粗（collectBookSrcExtraNums）。
+function matchBookItemsToLines(lines, items, skipTitles, usedSet) {
+  const norm = s => (s || '').replace(/[\s\u3000]/g, '');
+  const out = [];
+  let ptr = 0;
+  for (const e of items) {
+    const target = e.t;
+    const nt = norm(target);
+    let found = -1;
+    for (let i = ptr; i < lines.length; i++) {
+      if (usedSet.has(i)) continue;
+      const t = lines[i].trim();
+      if (t && !skipTitles.has(norm(t)) && (t === target || norm(t) === nt)) { found = i; break; }
+    }
+    if (found < 0) continue;
+    out.push({ line: found, level: e.l || 1, text: lines[found].trim() });
+    usedSet.add(found);
+    ptr = found + 1;
+  }
+  return out.sort((a, b) => a.line - b.line);
+}
+function collectBookSrcHeadings(content, chapterTitle, bookTitle, srcHeads) {
+  const lines = (content || '').split('\n');
+  const norm = s => (s || '').replace(/[\s\u3000]/g, '');
+  const skipTitles = new Set([norm(chapterTitle), norm(bookTitle)]);
+  return matchBookItemsToLines(lines, srcHeads.h || [], skipTitles, new Set());
+}
+function collectBookSrcExtraNums(content, chapterTitle, bookTitle, srcHeads, tocLinesSet) {
+  const lines = (content || '').split('\n');
+  const norm = s => (s || '').replace(/[\s\u3000]/g, '');
+  const skipTitles = new Set([norm(chapterTitle), norm(bookTitle)]);
+  const used = new Set(tocLinesSet);
+  const matched = matchBookItemsToLines(lines, srcHeads.n || [], skipTitles, used);
+  return new Map(matched.map(m => [m.line, m.level]));
+}
+
 // idPrefix：标题 div 的 id 前缀（纲目 tab 跳转锚点），形如 bkh-{辑}-{书}-{章}
-function renderBookContent(parent, content, annotations, chapterTitle, bookTitle, outline, idPrefix) {
-  const headings = collectBookHeadings(content, chapterTitle, bookTitle, outline);
+function renderBookContent(parent, content, annotations, chapterTitle, bookTitle, outline, idPrefix, srcHeads) {
+  const headings = collectBookHeadings(content, chapterTitle, bookTitle, outline, srcHeads);
+  const tocLineSet = new Set(headings.map(h => h.line));
+  const extraNumbered = srcHeads ? collectBookSrcExtraNums(content, chapterTitle, bookTitle, srcHeads, tocLineSet) : null;
   const byLine = new Map(headings.map((h, idx) => [h.line, { level: h.level, id: `${idPrefix}-${idx}` }]));
   const lines = (content || '').split('\n');
   const fnNums = bookNoteNumbers(content);
-  const noteLine = lines.findIndex(l => /^注[:：]?\s*$/.test(l.trim()));   // 「注：」块起点（块内不再包注号）
+  const noteLine = lines.findIndex(l => /^注[:：]?\s*$/.test(l.trim()));
   const norm = (s) => (s || '').replace(/[\s\u3000]/g, '');
   const skipTitles = new Set([norm(chapterTitle), norm(bookTitle)]);
   let leading = true;
@@ -6414,10 +6524,11 @@ function renderBookContent(parent, content, annotations, chapterTitle, bookTitle
     leading = false;
     const div = document.createElement('div');
     const h = byLine.get(i);
-    div.className = h ? `bk-head lr-h${h.level}` : 'bk-para';
+    const extraLv = (!h && extraNumbered) ? extraNumbered.get(i) : undefined;
+    div.className = h ? `bk-head lr-h${h.level}` : (extraLv !== undefined ? `bk-head lr-h${extraLv}` : 'bk-para');
     div.dataset.base = offset;
     if (h && idPrefix) div.id = h.id;
-    // 人物链接（原型：仅 scope 内系列，目前=十二篮）——与经文引用同一渲染通道，重叠时经文引用优先
+    else if (extraLv !== undefined && idPrefix) div.id = `${idPrefix}-n${i}`;
     const persons = personScopeOn(state.bookSeries) ? detectPersons(line) : null;
     renderLrLine(div, line, offset, annotations, null, null, persons,
                  (noteLine < 0 || i < noteLine) ? fnNums : null);
@@ -6455,9 +6566,15 @@ async function renderBookMain() {
     a.type === 'book' && a.series === state.bookSeries && a.volume === state.bookVolume &&
     a.book === state.bookBook && a.chapter === state.bookChapter);
   if (healAnnotations(anns, ch.content || '')) save(LS_ANNOTATIONS, state.annotations);
-  // 纲目策展数据（先确保懒加载到位，再取本章；无则 null → 回退 detectLrHeading）
-  await ensureBookOutline(state.bookSeries, state.bookVolume);
-  const outline = bookOutlineFor(state.bookSeries, state.bookVolume, state.bookBook, state.bookChapter);
+  // 纲目策展数据 + 源站原生标题数据（先确保懒加载到位，再取本章；未策展有源标题时 TOC 只列源标题）
+  await Promise.all([
+    ensureBookOutline(state.bookSeries, state.bookVolume),
+    ensureBookSrcHeads(state.bookSeries, state.bookVolume),
+  ]);
+  const rawOutline = bookOutlineFor(state.bookSeries, state.bookVolume, state.bookBook, state.bookChapter);
+  const src = resolveBookHeadingSource(state.bookSeries, state.bookVolume, state.bookBook, state.bookChapter,
+    rawOutline, bookSrcHeadsFor(state.bookSeries, state.bookVolume, state.bookBook, state.bookChapter));
+  const outline = src.outline, srcHeads = src.srcHeads;
   const main = $('bookMain');
   main.innerHTML = '';
   const h = document.createElement('div');
@@ -6471,7 +6588,7 @@ async function renderBookMain() {
   content.dataset.book = state.bookBook;
   content.dataset.chapter = state.bookChapter;
   renderBookContent(content, ch.content || '', anns, ch.title, book.title, outline,
-                    `bkh-${state.bookVolume}-${state.bookBook}-${state.bookChapter}`);
+                    `bkh-${state.bookVolume}-${state.bookBook}-${state.bookChapter}`, srcHeads);
   main.appendChild(content);
 }
 
@@ -6480,14 +6597,23 @@ async function renderBookMain() {
 // 默认 tab：本章有条目才落「纲目」；没有（未策展且识别不出 / 显式空）落「笔记」——
 // 未策展系列大多如此，否则一进阅读器就是空态（CR 2026-11-02）。
 // 用户点过任一 tab 即固定（state.bookSideTabPinned），不再自动切换。
-function renderBookSide() {
+async function renderBookSide() {
+  const series = state.bookSeries, volume = state.bookVolume, bkIdx = state.bookBook, chIdx = state.bookChapter;
+  await Promise.all([ensureBookOutline(series, volume), ensureBookSrcHeads(series, volume)]);
+  // await 期间若已切章/切系列，丢弃过期渲染，避免覆盖新章右栏
+  if (state.bookSeries !== series || state.bookVolume !== volume ||
+      state.bookBook !== bkIdx || state.bookChapter !== chIdx) return;
   const side = $('bookSide');
   side.innerHTML = '';
-  const vol = state.bookVolumes[state.bookSeries] && state.bookVolumes[state.bookSeries][state.bookVolume];
-  const book = vol && vol.books[state.bookBook];
-  const ch = book && book.chapters[state.bookChapter];
-  const hasOutline = !!ch && collectBookHeadings(ch.content || '', ch.title, book.title,
-    bookOutlineFor(state.bookSeries, state.bookVolume, state.bookBook, state.bookChapter)).length;
+  const vol = state.bookVolumes[series] && state.bookVolumes[series][volume];
+  const book = vol && vol.books[bkIdx];
+  const ch = book && book.chapters[chIdx];
+  const rawOutline = bookOutlineFor(series, volume, bkIdx, chIdx);
+  const src = resolveBookHeadingSource(series, volume, bkIdx, chIdx,
+    rawOutline, ch ? bookSrcHeadsFor(series, volume, bkIdx, chIdx) : null);
+  const outline = src.outline, srcHeads = src.srcHeads;
+  const tocHeadings = ch ? collectBookHeadings(ch.content || '', ch.title, book.title, outline, srcHeads) : [];
+  const hasOutline = tocHeadings.length;
   const active = (!state.bookSideTabPinned && state.bookSideTab === 'outline' && !hasOutline)
     ? 'notes' : state.bookSideTab;
   const tabs = document.createElement('div');
@@ -6505,8 +6631,7 @@ function renderBookSide() {
   });
   const body = document.createElement('div');
   body.className = 'lr-side-body';
-  if (active === 'outline') renderBookOutline(body, collectBookHeadings(ch.content || '', ch.title, book.title,
-    bookOutlineFor(state.bookSeries, state.bookVolume, state.bookBook, state.bookChapter)));
+  if (active === 'outline') renderBookOutline(body, tocHeadings);
   else renderBookNotes(body);
   side.appendChild(tabs);
   side.appendChild(body);
@@ -6675,6 +6800,59 @@ async function ensureMorningIndex() {
   try { state.morningIndex = await fetchJSON('data/morning/index.json'); return state.morningIndex; }
   catch (e) { state.morningIndex = { trainings: [] }; return state.morningIndex; }
 }
+// 听抄专属标题扫描（返回与 content 按行对齐的数组：[ {level}|null ]，与生命读经/书报规则各自独立适配）：
+// 按源排版分两类适配（用户 2026-12-31 提供 Notion 源排版核对）：
+//   1) 编号层级：在 detectLrHeading（全角编号/短行）上补半角数字「1　」/半角字母「a　」/带圈「㈠」
+//      （对照源 epub 官方 class：dadian/zhongdian/xiaodian/zimudian/kuohaodian 全中、正文 0 误判）；
+//   2) 无编号长短句提纲标题（如 2026-04）：13–75 字、尾无句读无括号、非经文引文句，
+//      且下一段正文开头复述本句再展开（公共前缀比例达标），不按「上下长段」盲目放宽字数。
+function scanMorningHeadings(content) {
+  const lines = (content || '').split('\n');
+  const out = lines.map(line => detectLrHeading(line));
+  // 听抄专属编号补充（Notion 排版：壹=红大点 / 一=紫中点 / 1=小点 / a=子点 / ㈠=圈点；源 epub 官方标签实证 0 正文误报）：
+  // 原 detectLrHeading 只认全角数字０-９与全角字母ａ-ｚ，漏了半角 1　/a　与带圈 ㈠　。
+  for (let i = 0; i < lines.length; i++) {
+    if (out[i]) continue;
+    const t = lines[i].trim();
+    if (/^[0-9０-９]+[\u3000 \t]+\S/.test(t)) out[i] = { level: 3 };
+    else if (/^[a-zA-Zａ-ｚ][\u3000 \t]+\S/.test(t)) out[i] = { level: 4 };
+    else if (/^(?:[㈠㈡㈢㈣㈤㈥㈦㈧㈨㈩]+|（[一二三四五六七八九十百零〇○]+）)[\u3000 \t]*\S/.test(t)) out[i] = { level: 5 };
+  }
+  const stripPunct = s => (s || '').replace(/[，。；：？！、…—─\-\s“”‘’（）()〔〕《》]/g, '');
+  const commonPrefixLen = (a, b) => {
+    let n = 0;
+    while (n < a.length && n < b.length && a[n] === b[n]) n++;
+    return n;
+  };
+  // 无编号长短句提纲标题（如 2026-04 六月训练 12 篇）：13–75 字、尾无句读、无出处括号，
+  // 且下一行正文开头复述本句再展开（去标点公共前缀 ≥ max(9, 标题净字35%)，或前 8 字紧邻出现在下段开头）
+  const nonEmpty = [];
+  for (let i = 0; i < lines.length; i++) if (lines[i].trim() !== '') nonEmpty.push(i);
+  for (let k = 0; k < nonEmpty.length; k++) {
+    const i = nonEmpty[k];
+    if (out[i]) continue;
+    const t = lines[i].trim();
+    if (t.length < 13 || t.length > 75) continue;
+    if (/[。，；：？！、」』）】]$/.test(t) || /[（(【[《]/.test(t)) continue;
+    // 经文摘句 / 引文句守卫：以引号开头基本是经文摘引；句中带「第N节/章」引文说明或为引文出处说明的也排除。
+    // 注：非引号开头、但句末恰为句中引号的真标题（如「众活星是“心中定大志的”，也是“心中设大谋的”」）不排除。
+    if (/^[“"「『]/.test(t)) continue;
+    if (/第[一二三四五六七八九十百零〇]+[章节][^。]{0,12}说[，,]/.test(t) && /[“"]/.test(t)) continue;
+    if (/^[一二三四五六七八九十百零〇]+[章节][：:]/.test(t)) continue;
+    const next = k < nonEmpty.length - 1 ? lines[nonEmpty[k + 1]].trim() : '';
+    if (next.length < Math.max(45, t.length * 1.25)) continue;
+    // 下段以纯经文出处括号/引文开头（说明本行其实是被引用的经文句子）→ 排除
+    if (/^[“"（(][\d上下初一二三四五六七八九十百零\s～~、，,\.]{1,24}[）)]/.test(next) && /^[“"]/.test(t)) continue;
+    const tc = stripPunct(t), nc = stripPunct(next);
+    if (tc.length < 9) continue;
+    const cp = commonPrefixLen(tc, nc);
+    const pos8 = nc.indexOf(tc.slice(0, 8));
+    const repeatExpand = cp >= Math.max(9, Math.floor(tc.length * 0.35)) || (pos8 >= 0 && pos8 <= 4 && cp >= 6);
+    if (repeatExpand) out[i] = { level: 0 };
+  }
+  return out;
+}
+
 async function ensureMorningData(periodId) {
   if (state.morningData[periodId]) return state.morningData[periodId];
   // 在途去重：与 ensureBookVolume/ensureLrVolume 同款，慢网大文件下载期间重复触发不二次下载
@@ -6735,16 +6913,18 @@ function renderMorningMain() {
   content.className = 'morning-content';
   content.dataset.period = state.morningPeriod;
   content.dataset.chapter = ch.number;
-  // 逐行渲染：听抄层级标题（壹/一/1/（一）等，detectLrHeading 识别）加粗，段落普通
+  // 逐行渲染：听抄标题由 scanMorningHeadings 识别（编号式 + 短行 + 听抄专属长句小标题）加粗，段落普通
   // refCtx：跨行书卷上下文（#20）——正文引用常在段首省略书卷（如「（四24，…）」的 四24
   // 实为上文「约一12」的 约），逐行检测会丢失上下文，故在整篇内延续
   const lines = (ch.content || '').split('\n');
+  const headings = scanMorningHeadings(ch.content || '');
   let offset = 0;
   const refCtx = {};
-  for (const line of lines) {
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li];
     if (line.trim() === '') { offset += line.length + 1; continue; }
     const div = document.createElement('div');
-    const heading = detectLrHeading(line);
+    const heading = headings[li];
     if (heading) {
       div.className = `morning-head lr-h${heading.level}`;
     } else {
@@ -8929,7 +9109,7 @@ function selectionCitation(r, withModule = true) {
     const vol = (meta.volumes || [])[r.volume - 1] || {};
     const bk = (vol.books || [])[r.book] || {};
     const ct = (bk.chapters || [])[r.chapter];
-    work = [meta.name, vol.title, bk.title].filter(Boolean).join('·');
+    work = bookWorkTitle(meta.name, vol.title, bk.title, '·');
     loc = ct ? String(typeof ct === 'string' ? ct : ct.title) : `第${r.chapter + 1}章`;
   } else if (r.type === 'morning') {
     const t = state.morningIndex && state.morningIndex.trainings.find((x) => x.id === r.period);

@@ -247,6 +247,10 @@ def main():
         idx = read_json(bidx_path)
         for s2 in idx.get("series", []):
             sid = s2["id"]
+            try:
+                nvol_src = len(read_json(DATA / f"books/{sid}.json").get("volumes", []))
+            except Exception:
+                nvol_src = 0
             for v in range(1, 100):
                 rel = f"books/{sid}-{v}.json"
                 if not (DATA / rel).exists():
@@ -257,6 +261,11 @@ def main():
                     continue
                 r, sz = gz_rel(rel)
                 books_files.append({"path": r, "size": sz})
+            for v2 in range(1, nvol_src + 1):
+                srel = f"books/srcheads/{sid}-{v2}.json"
+                if (DATA / srel).exists():
+                    sr, ssz = gz_rel(srel)
+                    books_files.append({"path": sr, "size": ssz})
     if books_files:
         packs.append({
             "id": "books", "type": "books", "group": "书报",

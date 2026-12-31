@@ -91,9 +91,54 @@ async function main() {
     console.log('C4. 点 TOC 定位到 15 字标题: ✗ | 无 TOC 项');
   }
 
+  // ---- D. 三套体系各自适配：ezoe 源站 srcheads / 非 ezoe 兜底 / 听抄 互不污染 ----
+  const sep = await page.evaluate(() => {
+    const long = '这是一段很长的正文内容用来模拟书报与听抄上下文的长段落环境信号。'.repeat(2);
+    const bookContent = ['测试书名', '第一章 测试章名', '壹 编号大纲行', '短行标题', long, '十五字以上的普通短语猜测句不进入非ezoe兜底'].join('\n');
+    const fallback = collectBookHeadings(bookContent, '第一章 测试章名', '测试书名', null).map(h => h.text);
+    const forcedEmpty = collectBookHeadings(bookContent, '第一章 测试章名', '测试书名', []).length;
+    const srcObj = { h: [{ t: '短行标题', l: 1 }], n: [{ t: '壹 编号大纲行', l: 1 }] };
+    const srcToc = collectBookHeadings(bookContent, '第一章 测试章名', '测试书名', null, srcObj);
+    const srcNums = collectBookSrcExtraNums(bookContent, '第一章 测试章名', '测试书名', srcObj, new Set(srcToc.map(x => x.line)));
+
+    const mLines = [
+      long,
+      '信徒是麦子，里面有神圣的生命；生命乃是神自己给人享受',
+      '信徒是麦子，里面有神圣的生命；生命乃是神自己给人享受（诗三六7～9）。我们要吃基督，让这神圣的生命在我们里面长大。' + long,
+      '“救主以色列的神啊，你实在是自隐的神”',
+      long,
+      '众活星是“心中定大志的”，也是“心中设大谋的”',
+      '众活星是“心中定大志的”，也是“心中设大谋的”；他们是爱神的人，如同“星宿”照耀穹苍，在同工中彰显基督。',
+      long,
+      '1　神借着一再向人显现，将祂自己灌输到人里面—创十二1～3。',
+      'a　认识神是父，乃是认识祂是源头—太十五13。',
+    ];
+    const mScanned = scanMorningHeadings(mLines.join('\n'));
+    const mQuoteExcluded = mScanned[3] === null;
+    const lrScanned = scanLrHeadings(['long', '“救主以色列的神啊，你实在是自隐的神”', 'long'].map((x, idx) => idx !== 1 ? long : x).join('\n'));
+    return {
+      fallback, forcedEmpty,
+      srcTocText: srcToc.map(x => x.text), srcTocLv: srcToc.map(x => x.level),
+      srcNumLv: srcNums.get(2),
+      mExtra: !!(mScanned[1] && mScanned[1].level === 0),
+      mQuoteExcluded,
+      mInnerQuoteKept: !!(mScanned[5] && mScanned[5].level === 0),
+      mHalfNum: !!(mScanned[8] && mScanned[8].level === 3 && mScanned[9] && mScanned[9].level === 4),
+      detectUnchanged: detectLrHeading('信徒是麦子，里面有神圣的生命；生命乃是神自己给人享受') === null,
+      lrQuoteStillOwnRule: !!(lrScanned[1].heading && lrScanned[1].heading.level === 0),
+    };
+  });
+  const d1 = sep.fallback.includes('壹 编号大纲行') && sep.fallback.includes('短行标题') &&
+    !sep.fallback.includes('十五字以上的普通短语猜测句不进入非ezoe兜底') && sep.forcedEmpty === 0;
+  console.log('D1. 非 ezoe 未策展兜底只走原编号/短行规则(不再做字数猜测)、[]仍压制:', d1 ? '✓' : '✗', '|', sep.fallback.join(' / '));
+  const d2 = sep.srcTocText.length === 1 && sep.srcTocText[0] === '短行标题' && sep.srcTocLv[0] === 1 && sep.srcNumLv === 1;
+  console.log('D2. 源站 srcheads {h,n} 解析：h 进 TOC 带层级、n 只进正文加粗:', d2 ? '✓' : '✗');
+  console.log('D3. 听抄专属规则（复述长句命中+引文排除+半角编号3/4级）:', sep.mExtra && sep.mQuoteExcluded && sep.mInnerQuoteKept && sep.detectUnchanged && sep.mHalfNum ? '✓' : '✗');
+  console.log('D4. 生命读经 scanLrHeadings 规则零改动:', sep.lrQuoteStillOwnRule ? '✓' : '✗');
+
   console.log('JS 错误:', errors.length ? errors : '无');
   await browser.close();
-  if (errors.length) process.exit(1);
   server.kill();
+  if (errors.length) process.exit(1);
 }
 main().catch((e) => { console.error('测试失败:', e.message); process.exit(1); });
