@@ -6335,6 +6335,9 @@ function bookOutlineFor(series, volume, book, chapter) {
 // 源站原生小标题（ezoe cn1，历史 `####` 标记还原）：scripts/build-book-srcheads.py 产物 → data/books/srcheads/{系列}-{辑}.json
 // 404/失败缓存空表（不阻塞正文渲染）。仅在「未策展」回退分支使用，不覆盖策展与显式空。
 async function ensureBookSrcHeads(series, volume) {
+  // 只有启用源站原生标题的系列才有 srcheads 产物：其余系列（如 ni）不请求，
+  // 避免本地/APK 环境出现 404（线上 CF SPA fallback 回 HTML 只是被静默当空表）。
+  if (!SRCHEAD_SERIES.has(series)) return {};
   const cache = (state.bookSrcHeads[series] = state.bookSrcHeads[series] || {});
   if (cache[volume]) return cache[volume];
   const pk = series + ':' + volume;
