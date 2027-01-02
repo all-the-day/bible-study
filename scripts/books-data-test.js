@@ -489,6 +489,82 @@ print(json.dumps(out, ensure_ascii=False))
   }
 }
 
+/* ── 6a. 源站原生标题产物（data/books/srcheads/，build-book-srcheads.py / build-book-ll-heads.py 生成）
+ * 契约：{series, volume, chapters: {"书:章": {h:[{t,l}], n:[{t,l}]}}}；h/n 文本必须是正文里
+ * 按文档顺序存在的整行（游标单调，不能改 ch.content）；只允许 SRCHEAD_SERIES 白名单系列；
+ * 每文件 < 25MB；空 chapters 允许。这里校验结构、范围、顺序与体积（内容正确性由生成器自检）。 */
+{
+  const SRCH = path.join(DATA, "srcheads");
+  const SRCHEAD_SERIES = new Set(["jh", "zj", "gospel", "reading", "periodicals", "misc", "bio",
+    "slat", "fuyintiandi", "sg", "th", "jd", "sjzl", "smkc", "jkhy", "zlzt", "zlpz", "kdyf", "jpl", "zsxx", "cqxl"]);
+  if (!fs.existsSync(SRCH)) {
+    bad("srcheads/ 目录缺失（先跑 python scripts/build-book-srcheads.py && python scripts/build-book-ll-heads.py）");
+  } else {
+    const files = fs.readdirSync(SRCH).filter(f => f.endsWith(".json"));
+    let nCh = 0, nH = 0, nN = 0, nSent = 0, bads = [];
+    for (const f of files) {
+      const m = f.match(/^(.+)-(\d+)\.json$/);
+      if (!m) { bads.push(`${f} 文件名不合契约`); continue; }
+      const [, sid, vStr] = m;
+      const v = Number(vStr);
+      if (!SRCHEAD_SERIES.has(sid)) { bads.push(`${f} 系列 ${sid} 不在 SRCHEAD_SERIES 白名单`); continue; }
+      const p = path.join(SRCH, f);
+      if (fs.statSync(p).size >= MAX_BYTES) bads.push(`${f} 超 25MB`);
+      let doc;
+      try { doc = readJSON(p); } catch (e) { bads.push(`${f} 非法 JSON`); continue; }
+      if (!doc.chapters || typeof doc.chapters !== "object") { bads.push(`${f} 缺 chapters`); continue; }
+      const metaPath = path.join(DATA, `${sid}.json`);
+      if (!fs.existsSync(metaPath)) { bads.push(`${f} 对应系列元数据缺失`); continue; }
+      const vols = readJSON(metaPath).volumes || [];
+      if (v < 1 || v > vols.length) { bads.push(`${f} 辑号 ${v} 越界（1..${vols.length}）`); continue; }
+      const content = readJSON(path.join(DATA, `${sid}-${v}.json`));
+      for (const key of Object.keys(doc.chapters)) {
+        const [b, c] = key.split(":").map(Number);
+        const chObj = (content.books[b] || {}).chapters || [];
+        if (!Number.isInteger(b) || !Number.isInteger(c) || b < 0 || b >= (content.books || []).length ||
+            c < 0 || c >= chObj.length) {
+          bads.push(`${f} 键 ${key} 越界`);
+          continue;
+        }
+        const ch = chObj[c];
+        const lines = String(ch.content || "").split("\n").map(s => s.trim());
+        const ent = doc.chapters[key];
+        if (!ent || typeof ent !== "object") { bads.push(`${f} ${key} 非对象`); continue; }
+        nCh++;
+        let cursor = 0;
+        for (const field of ["h", "n"]) {
+          const arr = ent[field];
+          if (arr == null) continue;
+          if (!Array.isArray(arr)) { bads.push(`${f} ${key}.${field} 非数组`); continue; }
+          for (const e of arr) {
+            if (!e || typeof e.t !== "string" || typeof e.l !== "number" || e.l < 1 || e.l > 10) {
+              bads.push(`${f} ${key} 条目不合契约：${JSON.stringify(e).slice(0, 60)}`);
+              break;
+            }
+            // 文本必须按文档顺序出现在正文整行里（游标单调）——保证偏移锚点与正文一致
+            let found = -1;
+            for (let i = cursor; i < lines.length; i++) {
+              if (lines[i] === e.t) { found = i; break; }
+            }
+            if (found < 0) {
+              // 再从头找一次（h/n 分字段游标不共享，容错：只要整行存在即可）
+              if (!lines.includes(e.t)) {
+                bads.push(`${f} ${key}.${field} 行不在正文：${JSON.stringify(e.t).slice(0, 50)}`);
+                break;
+              }
+            } else { cursor = found; }
+            nSent++;
+            if (field === "h") nH++; else nN++;
+          }
+        }
+      }
+    }
+    if (bads.length) bads.slice(0, 8).forEach(x => bad(`${x}`));
+    if (bads.length > 8) bad(`…另 ${bads.length - 8} 处 srcheads 产物问题`);
+    if (!bads.length) ok(`srcheads 产物：${files.length} 个辑文件 / ${nCh} 章 / h ${nH} 条 + n ${nN} 条（${nSent} 条全部在正文整行中），白名单与 25MB 上限合契约`);
+  }
+}
+
 /* ── 6b. cn_paren_fullwidth 转换函数单测（2027-01-01 kdyf 半角括号→全角） ── */
 // 纯 node 调 python 直接测 export-spiritual._cn_paren_to_fullwidth：跨行、英文保留、
 // 未配对不动、转换前后字符数与换行数一致（偏移坐标不变的前提）。

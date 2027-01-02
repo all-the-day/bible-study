@@ -922,7 +922,6 @@ def _strip_footer(lines):
     return lines
 
 
-_CN_PAREN_RE = re.compile(r"\(([^()\n]*)\)")
 # 跨行括号：允许内文含换行（同节的引用/夹注被硬折行撕成两行）。内文不能含 `(`，
 # 且不含拉丁/希腊字母才转（`(Sola Scriptura)` 这类跨行的拉丁术语保持原样）。
 _CN_PAREN_MULTILINE_RE = re.compile(r"\(([^()]*)\)")
@@ -932,8 +931,8 @@ def _cn_paren_to_fullwidth(text):
     """半角括号 → 全角（仅当括号内是中文/数字等，不含拉丁/希腊字母时）。
     肯定与否定源站一律用半角括号包经文引用与中文夹注，阅读时与正文标点不统一。
     含拉丁字母的内容（如 `(Tertullian)`、`(Sola Scriptura)`）是原文形态，保留。
-    输入/输出都是**整章文本**（允许跨行）：只在同一行内闭合的 `_CN_PAREN_RE`
-    会漏掉被硬折行撕开的括号，留下半角 `(` 与已转全角的其余括号并存的混合形态。"""
+    输入/输出都是**整章文本**（允许跨行）：只匹配同一行内闭合的括号会漏掉被硬折行
+    撕开的括号，留下半角 `(` 与已转全角的其余括号并存的混合形态。"""
     def repl(m):
         return "（" + m.group(1) + "）" if not re.search(r"[A-Za-z\u0370-\u03ff]", m.group(1)) else m.group(0)
     return _CN_PAREN_MULTILINE_RE.sub(repl, text)

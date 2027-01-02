@@ -87,7 +87,7 @@ const state = {
   bookVolumes: {},       // {series: {volume: {volume, books}}} 按系列+辑内容缓存（懒加载）
   bookOutlines: {},      // {series: {volume: {"书:章": [纲目条目]}}} 纲目策展数据缓存（懒加载，docs/book-outline-playbook.md）
   bookOutlinePending: {},// 纲目文件在途去重（同 bookVolPending）
-  bookSrcHeads: {},      // {series: {volume: {"书:章": [源站 cn1 标题字符串]}}} 源站原生小标题（仅未策展章回退用）
+  bookSrcHeads: {},      // {series: {volume: {"书:章": {h:[{t,l}], n:[{t,l}]}}}} 源站原生标题/大纲（仅 SRCHEAD_SERIES 启用）
   bookSrcHeadsPending: {},// srcheads 在途去重
   bookSeriesIndex: null, // data/books/index.json 系列清单（懒加载）
   bookNumbers: null,      // data/books/numbers.json（{series:[[vol,book,num]]}，源侧真实编号）

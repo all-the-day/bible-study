@@ -291,6 +291,57 @@ async function main() {
         document.querySelector('#bookSide .lr-toc-item')?.textContent === '与神和好的地方' &&
         ![...document.querySelectorAll('#bookSide .lr-toc-item')].some(e => e.textContent === '假标题不应出现'));
       console.log('9f. 非 ezoe 系列（ni 人工策展）不受源站回退影响:', niProtected ? '✓' : '✗');
+
+      // 9g. 未策展回退路径（原 9d 保留）：全系列已策展后把本辑缓存置成「已加载但本章无键」
+      // → bookOutlineFor 返回 null → 主区/右栏走 detectLrHeading 回退（新系列未策展的兜底）。
+      // CR 2026-11-02 修的锚点错位正是这条路径：TOC 扫全文、正文跳过开头书名/章名行会整体偏一位。
+      // bio 第2本第1章是「开头有书名+章名两行」的样本。不能 delete 整个系列缓存（renderMain 会重新 fetch）。
+      await page.evaluate(() => openBookChapter(1, 1, 0, 'bio'));
+      await new Promise((r) => setTimeout(r, 2500));
+      await page.evaluate(async () => {
+        state.bookOutlines.bio = { 1: {} };         // 已加载但本章无键 → 真回退
+        delete state.bookSrcHeads.bio;
+        await READER_MODULES.books.renderMain();
+        READER_MODULES.books.renderSide();
+      });
+      await new Promise((r) => setTimeout(r, 800));
+      const r9g = await page.evaluate(() => {
+        const tocEls = [...document.querySelectorAll('#bookSide .lr-toc-item')];
+        if (tocEls.length < 2) return { toc: tocEls.length, heads: 0 };
+        tocEls[1].click();
+        const hit = document.getElementById(tocEls[1].dataset.target);
+        return {
+          toc: tocEls.length,
+          heads: document.querySelectorAll('#bookMain .bk-head').length,
+          tocFirst: tocEls[0].textContent,
+          tocSecond: tocEls[1].textContent,
+          hitText: hit ? hit.textContent : '',
+        };
+      });
+      const ok9g = r9g.toc > 1 && r9g.toc === r9g.heads &&
+        r9g.tocFirst !== '世界基督教历史故事' && r9g.tocFirst !== '第一章 初期教会史' &&
+        r9g.hitText && r9g.tocSecond.startsWith(r9g.hitText);
+      console.log('9g. 纲目(未策展回退路径+锚点对齐):', ok9g ? '✓' : '✗',
+        '| 纲目', r9g.toc, '条 | 正文标题', r9g.heads, '个 | 首条:', r9g.tocFirst,
+        '| 点第2条「' + r9g.tocSecond + '」→ 命中「' + r9g.hitText + '」');
+
+      // 9h. 显式空 outline [] 压制右栏 TOC，但 srcheads 的 n（编号大纲行）仍加粗正文
+      await page.evaluate(() => openBookChapter(1, 8, 7, 'jh'));
+      await new Promise((r) => setTimeout(r, 1500));
+      await page.evaluate(async () => {
+        state.bookOutlines.jh = { 1: { '8:7': [] } };
+        state.bookSrcHeads.jh = { 1: { '8:7': { h: [{ t: '不该进TOC', l: 1 }], n: [{ t: '壹 到初信者家中同他们聚会', l: 1 }] } } };
+        state.bookSideTabPinned = false; state.bookSideTab = 'outline';
+        await READER_MODULES.books.renderMain();
+        await READER_MODULES.books.renderSide();
+      });
+      await new Promise((r) => setTimeout(r, 300));
+      const r9h = await page.evaluate(() => ({
+        toc: document.querySelectorAll('#bookSide .lr-toc-item').length,
+        heads: [...document.querySelectorAll('#bookMain .bk-head')].map(e => e.textContent.trim()),
+      }));
+      console.log('9h. 显式空 outline 压制 TOC 但 n 仍加粗:', r9h.toc === 0 && r9h.heads.includes('壹 到初信者家中同他们聚会') ? '✓' : '✗',
+        JSON.stringify(r9h));
     }
   }
 

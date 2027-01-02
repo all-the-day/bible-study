@@ -12,7 +12,7 @@
 
 输入：
   --html-dir：本地源站 HTML 缓存目录（文件名 = md5(local_rel) + '.html'）。
-输出（生成产物，不入库；deploy / APK 清单 / 离线 base 包均已包含 srcheads 前缀）：
+输出（生成产物，不入库；deploy / APK 清单 / 离线 books 包均已包含 srcheads 前缀）：
   data/books/srcheads/{系列}-{辑}.json：
     {"series","volume","chapters": {"{book}:{chapter}": {"h":[{"t":本地行原文,"l":1..4}], "n":[...]}}}
   只写有内容的键（h/n 至少一个非空）；没有匹配上的章不写键（前端不臆测）。
@@ -198,11 +198,6 @@ def strip_num_prefix(s):
     return NUM_PREFIX_RE.sub("", (s or "").strip(), count=1)
 
 
-NUM_PREFIX_RE = re.compile(r"^(?:[壹贰叁肆伍陆柒捌玖拾]+|[一二三四五六七八九十]+|[0-9０-９]+|[a-zA-Zａ-ｚ]|[（(][一二三四五六七八九十百零〇○0-9０-９]+[）)])\s+")
-
-
-def strip_num_prefix(s):
-    return NUM_PREFIX_RE.sub("", (s or "").strip(), count=1)
 
 
 def find_local_line(target, avail_lines, cursor):

@@ -8,14 +8,14 @@
 适用系列（经实测各系列源 <b> 标签语义筛选）：
   - slat（十二篮，源 `<b>` 100% 为无编号小标题）
   - fuyintiandi（福音天地，源 `<b>` 含 〖 一、… 〗 小标题，做剥离 〖〗 归一）
-  - sg（属灵书报）、th（特会信息）、jd（结晶读经）、sjzl（圣经之旅）、zlkc（真理课程）、
-    smkc（生命课程）、zlyd（圣经要道）、sjyn（圣经疑难，仅匹配到的少量标题启用）、
-    jkhy（健康话语的规范）、zlzt（真理专题）、zlpz（真理的辨正）、kdyf（肯定与否定）、
-    jpl（解剖毒瘤）、hhls（召会历史，仅匹配到的少量标题启用）、zjgs（造就故事）、sl（拾零）、
-    zsxx（职事信息）、cqxl（成全训练信息）。
+  - sg（属灵书报）、th（特会信息）、jd（结晶读经）、sjzl（圣经之旅）、
+    smkc（生命课程）、jkhy（健康话语的规范）、zlzt（真理专题）、zlpz（真理的辨正）、
+    kdyf（肯定与否定）、jpl（解剖毒瘤）、zsxx（职事信息）、cqxl（成全训练信息）。
   不启用源 <b> 的系列（保留原策展逻辑）：
   - ni（倪柝声文集：前两本有人工精编策展 397 条优于源 `<b>` 287 条，其余本维持现状）
   - xyzl（新约总论：200 篇旧 URL 在源站已 404 下线，仅存 62 篇 HTML 覆盖太少）
+  - zlkc（真理课程）、zlyd（圣经要道）：源页正文编号行未加粗
+  - sjyn（圣经疑难）、zjgs（造就故事）、hhls（召会历史）、sl（拾零）：源页无系统性标题加粗
   - tllc（天路历程，`<b>` 为文学强调句非标题）、hmgq（荒漠甘泉，`<b>` 为每日经文引句非标题）。
 
 产物 schema 与 ezoe srcheads 一致（前端统一消费，互不冲突）：
@@ -26,11 +26,11 @@
   - 无编号 `<b>` 小标题 → 进 h（level 1）。
   - 所有 `t` 写回本地正文中的原行字符串（游标单调匹配），绝不修改 ch.content。
 """
-import collections
 import hashlib
 import json
 import os
 import re
+import sys
 from html.parser import HTMLParser
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -40,7 +40,7 @@ OUT_DIR = os.path.join(ROOT, "data", "books", "srcheads")
 
 # 系列 id → 源目录名（与 export-spiritual.py 的 LEGACY_SERIES/其他导出映射一致）
 SERIES_SRC_DIR = {
-    # 经实测源 <b> 加粗标签语义明确、覆盖充分、本地整行命中率高的 15 个灵粮来源系列
+    # 经实测源 <b> 加粗标签语义明确、覆盖充分、本地整行命中率高的 14 个灵粮来源系列
     "slat": "十二篮",
     "fuyintiandi": "福音天地",
     "sg": "属灵书报",
@@ -248,18 +248,8 @@ def build():
             continue
         html_map = build_series_html_map(src_dir_name)
         if not html_map:
-            continue
-        # 建源文件内容倒排（前 12 个 >=25 字片段哈希），供按正文内容匹配本地章到源 md
-        inv = collections.defaultdict(list)
-        src_long_list = []
-        for rel, (blocks, md_norm, stem) in html_map.items():
-            # 把 md_norm 切成窗口指纹太长，直接用源 stem 与章 title 匹配 + 局部长行匹配
-            idx = len(src_long_list)
-            src_long_list.append((rel, blocks, md_norm, stem))
-            for l in list({m.start() for m in re.finditer("", "")}):
-                pass
-        # 用快速 stem→url 映射 + 全文片段匹配兜底：
-        # 对每本书，其源 md 目录名通常对应；我们直接用「章 title 去编号后在源 stem 中出现」预筛，再验内容片段
+            sys.exit(f"源 HTML 缓存缺失/为空：{src_dir_name}（LL_HTML_DIR={HTML_DIR}）——先抓取源页再重跑")
+        # 用「本地正文片段在源 md 归一化文本中命中数」配章：按系列全部源文件扫描，取命中数最高者
         meta = json.load(open(meta_p, encoding="utf-8"))
         total_ch = hit_src_ch = ch_with_h = ch_with_n = h_tot = n_tot = 0
         for vi in range(1, len(meta.get("volumes") or []) + 1):
@@ -279,7 +269,7 @@ def build():
                     probes = []
                     for raw in content.split("\n")[:40]:
                         s = norm(raw)
-                        if len(s) >= 30:
+                        if len(s) >= 30 and s[:28] not in probes:
                             probes.append(s[:28])
                             if len(probes) >= 3:
                                 break
