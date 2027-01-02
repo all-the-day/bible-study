@@ -458,6 +458,18 @@ async function main() {
   check('20d. 篇→章 仅诗篇成立（其他书卷第N篇第M节 不包裹）',
     JSON.stringify(r[0]) === JSON.stringify(['诗篇第38篇第4节']) && r[1] === 0, JSON.stringify(r));
 
+  // 21. 书报正文全角括号内的经文引用（2027-01-01 kdyf 整理：半角括号→全角后，
+  //     如「显明在人里面；因为神已经给他们显明了。」（罗一19）此等天然的知识」）
+  //     全角（…） 不应影响 detectRefs 识别其中的经文引用（回归防半角→全角转换破坏可点）
+  r = await refsOf('因为神已经给他们显明了。”（罗一19）此等天然的知识');
+  check('21. 书报全角括号内引用仍可识别（罗一19）', r.includes('罗一19'), JSON.stringify(r));
+  // 且能解析到经节 key（弹窗可点）
+  const key21 = await page.evaluate((t) => {
+    const ref = detectRefs(t, null)[0];
+    return ref ? resolveRefString(ref.refText) : [];
+  }, '因为神已经给他们显明了。”（罗一19）此等天然的知识');
+  check('21b. 全角括号内引用可解析为罗1:19 的经节 key', key21.includes('罗1:19'), JSON.stringify(key21));
+
   console.log(`\n${pass} passed, ${fail} failed`);
   console.log('JS 错误:', errors.length ? errors : '无');
   await browser.close();

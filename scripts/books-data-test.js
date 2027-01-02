@@ -338,7 +338,10 @@ if (fs.existsSync(CLEANUP_MAP)) {
 const norm = (s) => s.replace(/[\s\u3000]/g, "")
   .replace(/\*\*/g, "")
   .replace(/阅读更多[＞>]?/g, "")
-  .replace(/×+$/g, "");
+  .replace(/×+$/g, "")
+  // 全角/半角括号归一：导出层对 kdyf 做了半角→全角（见 export-spiritual.py
+  // cn_paren_fullwidth），源对照按阅读等价判断，不因括号形态判缺失
+  .replace(/（/g, "(").replace(/）/g, ")");
 // 源目录名有繁体（主今日恢復…），产物是简体。书名比对用最小繁简映射——
 // 只覆盖实际出现的字，不做完整转换（避免引入依赖）。
 const FANTI = { "復": "复", "興": "兴", "聖": "圣", "靈": "灵", "會": "会", "這": "这",
@@ -483,6 +486,53 @@ print(json.dumps(out, ensure_ascii=False))
     if (bads.length) bads.slice(0, 8).forEach(x => bad(`${x}`));
     if (bads.length > 8) bad(`…另 ${bads.length - 8} 处纲目产物问题`);
     if (!bads.length) ok(`纲目产物：${files.length} 个辑文件 / ${nCh} 章（${nCh - nEmpty} 有纲目 / ${nEmpty} 显式空）/ ${nEnt} 条，基数与 25MB 上限均合契约`);
+  }
+}
+
+/* ── 6b. cn_paren_fullwidth 转换函数单测（2027-01-01 kdyf 半角括号→全角） ── */
+// 纯 node 调 python 直接测 export-spiritual._cn_paren_to_fullwidth：跨行、英文保留、
+// 未配对不动、转换前后字符数与换行数一致（偏移坐标不变的前提）。
+{
+  const py = `
+import importlib.util, json, sys
+sys.path.insert(0, r"${__dirname.replace(/\\/g, "\\\\")}")
+spec = importlib.util.spec_from_file_location("esp", r"${path.join(__dirname, "export-spiritual.py").replace(/\\/g, "\\\\")}")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+f = m._cn_paren_to_fullwidth
+cases = {
+  "inline_cn":    "(罗一19)(16~18)",
+  "latin_keep":   "(Tertullian)(Sola Scriptura)",
+  "multiline_cn": "(约一1,八16,29,\\n西二9)",
+  "multiline_latin": "(Pneumatic\\nChrist)",
+  "unpaired":     "(未配对 中文引用",
+  "mixed":        "正文(罗一19)英文(Tertullian)跨行(约一1,\\n西二9)",
+}
+out = {k: f(v) for k, v in cases.items()}
+print(json.dumps(out, ensure_ascii=False))
+`;
+  let got = null;
+  try {
+    const r = execFileSync("python", ["-c", py], { encoding: "utf8" });
+    got = JSON.parse(r);
+  } catch (e) {
+    try {
+      const r = execFileSync("python3", ["-c", py], { encoding: "utf8" });
+      got = JSON.parse(r);
+    } catch (e2) { console.log("— cn_paren_fullwidth 单测：找不到 python，跳过"); }
+  }
+  if (got) {
+    eq(got.inline_cn, "（罗一19）（16~18）", "括号转换：同行中文转全角");
+    eq(got.latin_keep, "(Tertullian)(Sola Scriptura)", "括号转换：含拉丁保留半角");
+    eq(got.multiline_cn, "（约一1,八16,29,\n西二9）", "括号转换：跨行中文转全角");
+    eq(got.multiline_latin, "(Pneumatic\nChrist)", "括号转换：跨行拉丁保留");
+    eq(got.unpaired, "(未配对 中文引用", "括号转换：未配对不动");
+    eq(got.mixed, "正文（罗一19）英文(Tertullian)跨行（约一1,\n西二9）", "括号转换：混合场景");
+    // 偏移不变前提：转换前后字符数/换行数一致（半角↔全角同长）
+    const src = "正文(罗一19)英文(Tertullian)跨行(约一1,\n西二9)"
+    const dst = got.mixed
+    if (src.length === dst.length && src.split("\n").length === dst.split("\n").length) {
+      ok("括号转换：字符数与换行数一致（偏移坐标不变）");
+    } else bad("括号转换：字符数/换行数改变（偏移坐标会变）");
   }
 }
 

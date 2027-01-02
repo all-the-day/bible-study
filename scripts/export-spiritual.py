@@ -922,6 +922,23 @@ def _strip_footer(lines):
     return lines
 
 
+_CN_PAREN_RE = re.compile(r"\(([^()\n]*)\)")
+# 跨行括号：允许内文含换行（同节的引用/夹注被硬折行撕成两行）。内文不能含 `(`，
+# 且不含拉丁/希腊字母才转（`(Sola Scriptura)` 这类跨行的拉丁术语保持原样）。
+_CN_PAREN_MULTILINE_RE = re.compile(r"\(([^()]*)\)")
+
+
+def _cn_paren_to_fullwidth(text):
+    """半角括号 → 全角（仅当括号内是中文/数字等，不含拉丁/希腊字母时）。
+    肯定与否定源站一律用半角括号包经文引用与中文夹注，阅读时与正文标点不统一。
+    含拉丁字母的内容（如 `(Tertullian)`、`(Sola Scriptura)`）是原文形态，保留。
+    输入/输出都是**整章文本**（允许跨行）：只在同一行内闭合的 `_CN_PAREN_RE`
+    会漏掉被硬折行撕开的括号，留下半角 `(` 与已转全角的其余括号并存的混合形态。"""
+    def repl(m):
+        return "（" + m.group(1) + "）" if not re.search(r"[A-Za-z\u0370-\u03ff]", m.group(1)) else m.group(0)
+    return _CN_PAREN_MULTILINE_RE.sub(repl, text)
+
+
 def _clean_lines(lines, title, book_title, opts):
     """页脚剥离 → 页眉剥离 → 网页残留 → 按文件判断是否重排 → 去空行"""
     lines = _strip_footer(lines)
@@ -931,6 +948,8 @@ def _clean_lines(lines, title, book_title, opts):
         lines = [l.strip() for l in lines if l.strip()]
     # 项目符号独占行（拾零的 Ø、网页列表的 ●• 等）：无文本，直接丢
     lines = [l for l in lines if not re.fullmatch(r"[Øø○●•·※▪◦]+", l.strip())]
+    if opts.get("cn_paren_fullwidth"):
+        lines = _cn_paren_to_fullwidth("\n".join(lines)).split("\n")
     frag = sum(1 for l in lines if len(l) <= 10 and not _is_struct(l))
     if lines and frag / len(lines) > 0.25:
         lines = _reflow(lines)
@@ -1181,7 +1200,8 @@ LEGACY_SERIES = {
                  root_order=["内容简介", "前言", "教学注意事项", "短期训练手册"]),
     "zlzt": dict(src="真理专题", name="真理专题", dir_title="book"),
     "zlpz": dict(src="真理的辨正", name="真理的辨正", dir_title="book"),
-    "kdyf": dict(src="肯定与否定", name="肯定与否定", dir_title="book", two_level=True),
+    "kdyf": dict(src="肯定与否定", name="肯定与否定", dir_title="book", two_level=True,
+                 cn_paren_fullwidth=True),
     "jpl": dict(src="解剖毒瘤", name="解剖毒瘤", dir_title="book"),
     "hhls": dict(src="召会历史", name="召会历史", dir_title="vol",
                  root_book_title="卷首与纲目",
