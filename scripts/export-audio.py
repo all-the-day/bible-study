@@ -239,7 +239,21 @@ SOURCES = [
         'prefix': 'xpdpw4uox/',
         'rules': 'titles_txt',
         'expect': {'lectures': 11, 'tracks': 11},
-    },]
+    },
+    {
+        'id': 'ws2020',
+        'name': '2020 圣经讲座',
+        'speaker': '王生台',
+        'dir': 'D:/AIWorkSpace/youtube/ws2020_flat',
+        'base': 'https://szkjweb.oss-cn-hangzhou.aliyuncs.com/',
+        'prefix': '0wjmbbleoo/',
+        'rules': 'titles_txt',
+        # 平铺目录：<NN>_<youtubeId>.mp3 直接位于 dir 下（无讲次文件夹），
+        # 讲次号 = 文件名 NN 前缀，标题读 dir/titles.txt
+        'flat_files': True,
+        'expect': {'lectures': 44, 'tracks': 44},
+    },
+]
 
 CN_NUM = '一二三四五六七八九十'
 # opencc 不处理的异体字（台湾用字）：臓→脏、徳→德、啓→启 等按实测补
@@ -374,6 +388,44 @@ def build_collection(src):
     problems = []
     lectures = []
     titles = load_titles_txt(base_dir) if src.get('rules') == 'titles_txt' else None
+    if src.get('flat_files'):
+        # 平铺源：<NN>_<youtubeId>.mp3 直接在 dir 下（每个文件一讲，无讲次文件夹）
+        for f in sorted(glob.glob(os.path.join(base_dir, '*.mp3'))):
+            m = re.match(r'^(\d{2})_', os.path.basename(f))
+            if not m:
+                continue
+            folder_no = int(m.group(1))
+            n, title = rule_titles_txt(folder_no, titles, src.get('speaker'))
+            if n is None:
+                problems.append(f'{os.path.basename(f)}：标题表缺讲次号 {folder_no}')
+                continue
+            dur = probe_duration(f)
+            lectures.append({
+                'n': n,
+                'title': title,
+                'group': group_of(src.get('groups'), n),
+                'durationSec': dur or None,
+                'tracks': [{
+                    'title': title,
+                    'path': os.path.relpath(f, base_dir).replace('\\', '/'),
+                    'bytes': os.path.getsize(f),
+                    'durationSec': dur,
+                }],
+            })
+        lectures.sort(key=lambda x: x['n'])
+        expect = src.get('expect') or {}
+        if expect.get('lectures') and len(lectures) != expect['lectures']:
+            problems.append(f"讲次数 {len(lectures)} ≠ 基线 {expect['lectures']}")
+        total_tracks = sum(len(l['tracks']) for l in lectures)
+        if expect.get('tracks') and total_tracks != expect['tracks']:
+            problems.append(f"分片数 {total_tracks} ≠ 基线 {expect['tracks']}")
+        if lectures and [l['n'] for l in lectures] != list(range(1, len(lectures) + 1)):
+            problems.append('讲次号不连续（1..N）')
+        for l in lectures:
+            for i, t in enumerate(l['tracks'], 1):
+                t['i'] = i
+        return lectures, problems
+
     dirs = sorted(d for d in os.listdir(base_dir)
                   if os.path.isdir(os.path.join(base_dir, d)) and re.match(r'^\d{2}_', d))
     for d in dirs:
